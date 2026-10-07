@@ -1,0 +1,588 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>마이네 도르프</title>
+<style>
+:root{
+  --bg:#fff7f0; --card:#ffffff; --ink:#4a3f45; --sub:#8b7d85; --line:#f1e3dc;
+  --pink:#ffc8dd; --mint:#bde7d6; --sky:#bfe0ff; --lemon:#fff1b8; --peach:#ffd9bf;
+  --accent:#ff8fb1; --accent-ink:#fff; --bad:#e86a7a;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#2a2327; --card:#372e33; --ink:#f4e9ee; --sub:#b8a9b1; --line:#4a3e45; --accent:#ff8fb1; }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;line-height:1.5}
+main{max-width:720px;margin:0 auto;padding:12px 16px 40px}
+h1{font-size:18px;margin:4px 0 8px}
+h2{font-size:15px;margin:18px 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
+.top{display:flex;gap:12px;align-items:center}
+.top .info{flex:1;min-width:0}
+.name{font-weight:700;font-size:17px}
+.muted{color:var(--sub);font-size:12px}
+.bar{height:10px;background:var(--line);border-radius:99px;overflow:hidden;margin:3px 0 6px}
+.bar>i{display:block;height:100%;border-radius:99px;background:var(--accent);transition:width .4s}
+.bar.mood>i{background:#ffc94d}
+.bar.trust>i{background:#7fc8a9}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.stats{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.chip{background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:1px 9px;font-size:12px}
+.tabs{display:flex;gap:6px;margin:10px 0}
+.tabs button{flex:1}
+button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:default}
+button.on,button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.stage{display:flex;justify-content:center;padding:6px 0}
+.stage svg{width:200px;height:200px;animation:bob 2.6s ease-in-out infinite}
+.stage.sad svg{animation:none}
+@keyframes bob{50%{transform:translateY(-4px)}}
+.fruits{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+.fruit{display:flex;flex-direction:column;gap:2px;text-align:left}
+.fruit b{font-size:14px}
+.plots{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.plot{border-radius:16px;background:#e9d5c3;padding:10px;min-height:120px;display:flex;flex-direction:column;gap:6px;color:#4a3f45}
+.plot .bar{background:#f5e8dc}
+.plot .bar>i{background:#7fc8a9}
+.res{display:flex;gap:10px;align-items:flex-start}
+.res svg{width:64px;height:64px;flex:none}
+.res .body{flex:1;min-width:0}
+.speech{background:var(--bg);border-radius:12px;padding:8px 10px;margin:6px 0;font-size:14px}
+.letter{background:var(--lemon);color:#5a4a3a;border-radius:6px;padding:12px 14px;font-size:14px;transform:rotate(-1deg);box-shadow:0 2px 0 rgba(0,0,0,.08)}
+.bed{text-align:center;font-size:48px;padding:14px 0}
+.warn{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,var(--card))}
+.log{font-size:12px;color:var(--sub);max-height:150px;overflow:auto}
+.log div{padding:1px 0}
+.tree{display:flex;flex-direction:column;gap:6px;align-items:center}
+.tree .gen{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+.tree .node{display:flex;flex-direction:column;align-items:center;font-size:12px;text-align:center}
+.tree .node svg{width:56px;height:56px}
+.tree .couple{display:flex;gap:2px;align-items:center;border:1px dashed var(--line);border-radius:14px;padding:4px 8px}
+.tree .link{color:var(--sub);font-size:12px}
+input[type=text]{font:inherit;padding:8px 10px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:99px;font-size:13px;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw;text-align:center}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+<main>
+  <h1>🌿 마이네 도르프 <span class="muted" id="gen"></span></h1>
+  <div id="app"></div>
+  <div id="toast"></div>
+</main>
+
+<script>
+"use strict";
+/* ============ 데이터 정의 ============ */
+const SAVE_KEY = "meinDorf.v1";
+const SP = ["동글이","길쭉이","날개이","발발이","구름이"]; // 임시 종족 이름
+const PATS = ["none","dots","stripes","stars","hearts"];
+const PLACES = ["분수대 옆","큰 나무 아래","빵집 앞","연못가","풍차 언덕"];
+const STAGE_NAME = {egg:"알",baby:"아기",child:"어린이",adult:"어른"};
+const STAGE_AGE = {baby:180, child:900, adult:2700}; // 초 단위 나이 경계 (알 → 아기 → 어린이 → 어른)
+const HUNGER_PER_SEC = 100/4800;   // 80분이면 0
+const MOOD_PER_SEC = 100/6000;     // 100분이면 0
+const ALERT_AT = 30, ALERT_MISS_SEC = 600;
+const SULKY_AT = 10;               // 배고픔/기분이 이 이하이면 시무룩
+const POUT_SEC = 1200, LEAVE_WARN_SEC = 2400;
+const GRACE_BASE = 3600, GRACE_MISS = 300, GRACE_MIN = 900;
+const AWAY_LIMIT = 48*3600;
+const TALK_CD = 20;
+
+const FRUITS = [
+  {id:"strawberry",name:"딸기",emoji:"🍓",hue:350,pat:1,stat:{charm:2},grow:180},
+  {id:"blueberry",name:"블루베리",emoji:"🫐",hue:220,pat:2,stat:{intel:2},grow:240},
+  {id:"tangerine",name:"귤",emoji:"🍊",hue:30,pat:1,stat:{luck:2},grow:300},
+  {id:"grape",name:"포도",emoji:"🍇",hue:280,pat:1,stat:{intel:1,charm:1},grow:360},
+  {id:"kiwi",name:"키위",emoji:"🥝",hue:95,pat:2,stat:{luck:1,intel:1},grow:360},
+  {id:"peach",name:"복숭아",emoji:"🍑",hue:12,pat:0,stat:{charm:1,luck:1},grow:480},
+  {id:"lemon",name:"레몬",emoji:"🍋",hue:52,pat:3,stat:{luck:2},grow:420},
+  {id:"cherry",name:"체리",emoji:"🍒",hue:330,pat:4,stat:{charm:2,luck:1},grow:540},
+  {id:"watermelon",name:"수박",emoji:"🍉",hue:140,pat:2,stat:{intel:1,charm:1},grow:720},
+];
+const FR = Object.fromEntries(FRUITS.map(f=>[f.id,f]));
+const STAT_NAME = {charm:"매력",intel:"지능",luck:"행운"};
+
+const TALK_CHOICES = [
+  {text:"상냥하게 인사한다",minIntel:0},
+  {text:"수수께끼를 내 본다",minIntel:3},
+  {text:"별자리 이야기를 꺼낸다",minIntel:7},
+];
+
+const RESIDENTS = [
+  {name:"몽이",body:0,feat:0,hue:340,pat:1,patHue:10,fav:"strawberry",bad:"lemon",likes:0,line:"오늘은 구름이 폭신해 보여요."},
+  {name:"보리",body:1,feat:1,hue:50,pat:2,patHue:30,fav:"kiwi",bad:"grape",likes:1,line:"수수께끼 좋아하는 사람 여기 있어요!"},
+  {name:"하루",body:2,feat:2,hue:200,pat:0,patHue:200,fav:"blueberry",bad:"tangerine",likes:2,line:"밤하늘을 올려다보면 마음이 편해져요."},
+  {name:"콩이",body:3,feat:3,hue:120,pat:2,patHue:150,fav:"watermelon",bad:"cherry",likes:0,line:"달리기하다가 길을 잃었어요… 헤헤."},
+  {name:"별이",body:4,feat:4,hue:270,pat:3,patHue:50,fav:"grape",bad:"peach",likes:2,line:"저는 별자리 이름을 전부 외우고 있어요."},
+  {name:"모찌",body:0,feat:3,hue:20,pat:1,patHue:350,fav:"peach",bad:"kiwi",likes:1,line:"말랑말랑한 건 다 좋아요."},
+  {name:"두리",body:1,feat:2,hue:160,pat:4,patHue:330,fav:"cherry",bad:"blueberry",likes:0,line:"둘이 있으면 더 즐거워요!"},
+];
+
+/* ============ 유틸 ============ */
+const rnd = (a,b)=>a+Math.random()*(b-a);
+const ri = (a,b)=>Math.floor(rnd(a,b+1));
+const pick = a=>a[Math.floor(Math.random()*a.length)];
+const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+const uidn = ()=>"p"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const esc = s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function hueDelta(from,to){ let d=((to-from+540)%360)-180; return d; }
+function fmt(sec){ sec=Math.max(0,Math.floor(sec)); const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;
+  return (h?h+"시간 ":"")+(h||m?m+"분 ":"")+s+"초"; }
+
+/* ============ 유전 ============ */
+function randomGenes(){
+  const body=ri(0,4);
+  return {body,feat:Math.random()<.7?body:ri(0,4),hue:ri(0,359),pat:Math.random()<.6?0:ri(1,2),patHue:ri(0,359),eyes:ri(0,2)};
+}
+function speciesLabel(g){ return g.body===g.feat ? SP[g.body] : `혼종(${SP[g.body]}×${SP[g.feat]})`; }
+function favFruitOf(g){ return FRUITS[(g.hue+g.body*7+g.eyes*3)%FRUITS.length].id; }
+function breed(a,b){
+  const luck=((a.stats?a.stats.luck:0)+(b.stats?b.stats.luck:0))/2;
+  const mut=0.08+luck*0.002;
+  const from=k=>Math.random()<.5?a.genes[k]:b.genes[k];
+  const g={body:from("body"),feat:from("feat"),hue:from("hue"),pat:from("pat"),patHue:from("patHue"),eyes:from("eyes")};
+  const m=[];
+  if(Math.random()<mut){g.body=ri(0,4);m.push("몸 모양");}
+  if(Math.random()<mut){g.feat=ri(0,4);m.push("특징");}
+  if(Math.random()<mut){g.hue=ri(0,359);m.push("몸 색");}
+  if(Math.random()<mut){g.patHue=ri(0,359);m.push("무늬 색");}
+  if(Math.random()<mut){
+    const rare=Math.random()<0.25+luck*0.01;
+    g.pat=rare?ri(3,4):ri(0,2); m.push("무늬");
+  }
+  return {genes:g,mutated:m};
+}
+
+/* ============ 그림 (SVG) ============ */
+let svgId=0;
+function shapeEls(idx,a){
+  switch(idx){
+    case 0:return `<ellipse cx="60" cy="68" rx="34" ry="32" ${a}/>`;
+    case 1:return `<rect x="38" y="24" width="44" height="80" rx="22" ${a}/>`;
+    case 2:return `<ellipse cx="60" cy="66" rx="28" ry="28" ${a}/>`;
+    case 3:return `<ellipse cx="60" cy="62" rx="38" ry="26" ${a}/>`;
+    default:return `<circle cx="44" cy="72" r="22" ${a}/><circle cx="76" cy="72" r="22" ${a}/><circle cx="60" cy="56" r="26" ${a}/><circle cx="60" cy="78" r="20" ${a}/>`;
+  }
+}
+const TOP_Y=[36,24,38,36,32], EYE_Y=[62,50,60,56,66], BOT_Y=[100,104,94,88,98];
+function featureEls(idx,g,fill,dark,ty,by){
+  switch(idx){
+    case 0:return `<ellipse cx="40" cy="${ty+4}" rx="8" ry="14" transform="rotate(-22 40 ${ty+4})" fill="${fill}" stroke="${dark}" stroke-width="2"/><ellipse cx="80" cy="${ty+4}" rx="8" ry="14" transform="rotate(22 80 ${ty+4})" fill="${fill}" stroke="${dark}" stroke-width="2"/>`;
+    case 1:return `<line x1="60" y1="${ty+2}" x2="60" y2="${ty-14}" stroke="${dark}" stroke-width="3" stroke-linecap="round"/><circle cx="60" cy="${ty-16}" r="5" fill="${dark}"/>`;
+    case 2:return `<ellipse cx="26" cy="66" rx="14" ry="8" transform="rotate(-25 26 66)" fill="#fff" stroke="${dark}" stroke-width="2"/><ellipse cx="94" cy="66" rx="14" ry="8" transform="rotate(25 94 66)" fill="#fff" stroke="${dark}" stroke-width="2"/>`;
+    case 3:return [40,52,68,80].map(x=>`<ellipse cx="${x}" cy="${by}" rx="6" ry="7" fill="${dark}"/>`).join("");
+    default:return `<ellipse cx="52" cy="${ty-2}" rx="5" ry="12" transform="rotate(-30 52 ${ty-2})" fill="#8fd1a5" stroke="#5aa57a" stroke-width="1.5"/><ellipse cx="68" cy="${ty-2}" rx="5" ry="12" transform="rotate(30 68 ${ty-2})" fill="#8fd1a5" stroke="#5aa57a" stroke-width="1.5"/>`;
+  }
+}
+function patternEls(p,pc){
+  const pts=[[44,52],[72,48],[58,70],[80,74],[40,80],[62,92],[52,40],[86,58]];
+  switch(PATS[p]){
+    case "dots":return pts.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="5" fill="${pc}"/>`).join("");
+    case "stripes":return [30,46,62,78,94].map(x=>`<rect x="${x}" y="10" width="7" height="100" fill="${pc}" opacity=".75" transform="skewX(-8)"/>`).join("");
+    case "stars":return pts.slice(0,6).map(([x,y])=>`<text x="${x}" y="${y}" font-size="14" text-anchor="middle" fill="${pc}">★</text>`).join("");
+    case "hearts":return pts.slice(0,6).map(([x,y])=>`<text x="${x}" y="${y}" font-size="14" text-anchor="middle" fill="${pc}">♥</text>`).join("");
+    default:return "";
+  }
+}
+function petSVG(g,o={}){
+  const stage=o.stage||"adult", warn=o.warn||0, mood=o.mood==null?70:o.mood;
+  const id="c"+(svgId++);
+  const body=`hsl(${g.hue},75%,83%)`, dark=`hsl(${g.hue},45%,58%)`, pc=`hsl(${g.patHue},70%,66%)`;
+  if(stage==="egg"){
+    return `<svg viewBox="0 0 120 120" role="img" aria-label="알"><defs><clipPath id="${id}"><ellipse cx="60" cy="68" rx="30" ry="38"/></clipPath></defs>
+    <ellipse cx="60" cy="68" rx="30" ry="38" fill="${body}" stroke="${dark}" stroke-width="2.5"/>
+    <g clip-path="url(#${id})">${patternEls(g.pat||1,pc)}</g></svg>`;
+  }
+  const sc={baby:.62,child:.8,adult:1}[stage];
+  const ey=EYE_Y[g.body], ty=TOP_Y[g.body], by=BOT_Y[g.body];
+  const sad=warn>=1||mood<30;
+  const eyes=g.eyes===1&&!sad
+    ?`<path d="M44 ${ey} q5 -5 10 0 M66 ${ey} q5 -5 10 0" stroke="#4a3f45" stroke-width="3" fill="none" stroke-linecap="round"/>`
+    :`<circle cx="49" cy="${ey}" r="${g.eyes===2?5.5:4}" fill="#4a3f45"/><circle cx="71" cy="${ey}" r="${g.eyes===2?5.5:4}" fill="#4a3f45"/>${g.eyes===2?`<circle cx="50.5" cy="${ey-2}" r="1.8" fill="#fff"/><circle cx="72.5" cy="${ey-2}" r="1.8" fill="#fff"/>`:""}`;
+  const brows=sad?`<path d="M42 ${ey-9} l12 4 M78 ${ey-9} l-12 4" stroke="#4a3f45" stroke-width="2.5" stroke-linecap="round"/>`:"";
+  const my=ey+13;
+  let mouth;
+  if(warn>=2) mouth=`<path d="M52 ${my+3} q8 -8 16 0" stroke="#4a3f45" stroke-width="2.5" fill="none" stroke-linecap="round"/>`;
+  else if(sad) mouth=`<path d="M53 ${my+2} q7 -5 14 0" stroke="#4a3f45" stroke-width="2.5" fill="none" stroke-linecap="round"/>`;
+  else if(mood>60) mouth=`<path d="M52 ${my} q8 8 16 0" stroke="#4a3f45" stroke-width="2.5" fill="none" stroke-linecap="round"/>`;
+  else mouth=`<path d="M54 ${my} h12" stroke="#4a3f45" stroke-width="2.5" stroke-linecap="round"/>`;
+  const cheeks=`<circle cx="${warn===2?38:40}" cy="${my-4}" r="${warn===2?8:5}" fill="#ff9db8" opacity=".55"/><circle cx="${warn===2?82:80}" cy="${my-4}" r="${warn===2?8:5}" fill="#ff9db8" opacity=".55"/>`;
+  const bundle=warn>=3?`<g><line x1="92" y1="30" x2="76" y2="60" stroke="#8a6a4a" stroke-width="3"/><circle cx="94" cy="26" r="13" fill="#e8b27a" stroke="#8a6a4a" stroke-width="2"/><path d="M88 22 l12 8 M100 22 l-12 8" stroke="#8a6a4a" stroke-width="2"/></g>`:"";
+  const tear=warn===1?`<path d="M56 ${ey+6} q-3 6 0 8 q3 -2 0 -8" fill="#9fd4ff"/>`:"";
+  return `<svg viewBox="0 0 120 120" role="img" aria-label="${esc(speciesLabel(g))}"><defs><clipPath id="${id}">${shapeEls(g.body,"")}</clipPath></defs>
+  <g transform="translate(60 108) scale(${sc}) translate(-60 -108)">
+    ${featureEls(g.feat,g,body,dark,ty,by)}
+    ${shapeEls(g.body,`fill="${body}" stroke="${dark}" stroke-width="2.5"`)}
+    <g clip-path="url(#${id})">${patternEls(g.pat,pc)}</g>
+    ${cheeks}${brows}${eyes}${mouth}${tear}${bundle}
+  </g></svg>`;
+}
+
+/* ============ 상태 ============ */
+let S;
+function newEgg(parents){
+  const g=parents?breed(parents[0],parents[1]):{genes:randomGenes(),mutated:[]};
+  return {id:uidn(),name:"",named:false,genes:g.genes,mutated:g.mutated,
+    stats:{charm:parents?Math.floor(((parents[0].stats?.charm||0)+(parents[1].stats?.charm||0))/8):0,
+           intel:parents?Math.floor(((parents[0].stats?.intel||0)+(parents[1].stats?.intel||0))/8):0,
+           luck:parents?Math.floor(((parents[0].stats?.luck||0)+(parents[1].stats?.luck||0))/8):0},
+    age:0,stage:"egg",hunger:80,mood:80,neglect:0,careMiss:0,aH:0,aM:0,mH:false,mM:false,
+    warn:0,grace:null,status:"home",awayAt:0,place:"",trust:0,parents:parents?[parents[0].id,parents[1].id]:[],
+    gen:parents?Math.max(parents[0].gen||1,parents[1].gen||1)+1:1,talkAt:0};
+}
+function newGame(){
+  const people={};
+  RESIDENTS.forEach((r,i)=>{
+    const id="r"+i;
+    people[id]={id,name:r.name,genes:{body:r.body,feat:r.feat,hue:r.hue,pat:r.pat,patHue:r.patHue,eyes:i%3},
+      stats:{charm:ri(8,30),intel:ri(8,30),luck:ri(8,30)},fav:r.fav,bad:r.bad,likes:r.likes,line:r.line,
+      aff:0,talkAt:0,spouse:null,parents:[],role:"resident",gen:1};
+  });
+  const food={}; FRUITS.forEach(f=>food[f.id]=0); food.strawberry=2; food.blueberry=1;
+  return {v:1,clock:Date.now(),saved:Date.now(),pet:newEgg(),food,
+    plots:[0,1,2,3].map(()=>({fruit:null,progress:0,waters:0})),
+    people,log:[],tab:"home",giftFruit:"strawberry",talk:null,propCd:0};
+}
+function load(){
+  try{ const raw=localStorage.getItem(SAVE_KEY); if(raw){ const s=JSON.parse(raw); if(s&&s.v===1) return s; } }catch(e){}
+  return null;
+}
+function save(){ try{ S.saved=Date.now(); localStorage.setItem(SAVE_KEY,JSON.stringify(S)); }catch(e){} }
+function log(msg){
+  S.log.unshift({t:S.clock,msg}); S.log.length=Math.min(S.log.length,40);
+  toast(msg);
+}
+let toastTimer;
+function toast(m){
+  const t=document.getElementById("toast"); if(!t||!m) return;
+  t.textContent=m; t.classList.add("show"); clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove("show"),2400);
+}
+
+/* ============ 시간 진행 ============ */
+function advance(totalSec){
+  while(totalSec>0){ const dt=Math.min(30,totalSec); tick(dt); totalSec-=dt; }
+}
+function stageOf(age){
+  return age<STAGE_AGE.baby?"egg":age<STAGE_AGE.child?"baby":age<STAGE_AGE.adult?"child":"adult";
+}
+function graceTotal(p){ return Math.max(GRACE_MIN,GRACE_BASE-p.careMiss*GRACE_MISS); }
+function tick(dt){
+  S.clock+=dt*1000;
+  // 농장
+  S.plots.forEach(pl=>{
+    if(!pl.fruit) return;
+    const f=FR[pl.fruit], half=f.grow/2;
+    const needs = pl.waters===0 || (pl.waters===1 && pl.progress>=half);
+    if(!needs && pl.progress<f.grow) pl.progress=Math.min(f.grow,pl.progress+dt);
+  });
+  const p=S.pet;
+  if(p.status==="away"){
+    if(S.clock-p.awayAt>=AWAY_LIMIT) settlePet();
+    return;
+  }
+  p.age+=dt;
+  const st=stageOf(p.age);
+  if(st!==p.stage){
+    const prev=p.stage; p.stage=st;
+    if(prev==="egg"){ log("🥚 알이 부화했어요! 이름을 지어 주세요."); }
+    else log(`✨ ${p.name||"생명체"}이(가) ${STAGE_NAME[st]}(으)로 자랐어요!`);
+  }
+  if(p.stage==="egg") return;
+  p.hunger=Math.max(0,p.hunger-dt*HUNGER_PER_SEC);
+  p.mood=Math.max(0,p.mood-dt*MOOD_PER_SEC*(p.hunger<20?2:1));
+  // 케어 미스: 배고픔 + 기분 신호
+  alertStep(p,"hunger","aH","mH","배가 고프다고 신호를 보냈는데 놓쳤어요.",dt);
+  alertStep(p,"mood","aM","mM","기분이 안 좋다고 신호를 보냈는데 놓쳤어요.",dt);
+  // 경고 단계
+  const low=p.hunger<=SULKY_AT||p.mood<=SULKY_AT;
+  p.neglect=low?p.neglect+dt:Math.max(0,p.neglect-dt*2);
+  const w=p.neglect>=LEAVE_WARN_SEC?3:p.neglect>=POUT_SEC?2:low?1:0;
+  if(w!==p.warn){
+    if(w>p.warn) log(["","😢 "+p.name+"이(가) 시무룩해요.","😠 "+p.name+"이(가) 삐쳤어요!","🎒 "+p.name+"이(가) 보따리를 쌌어요! 곧 가출해요."][w]);
+    p.warn=w;
+  }
+  if(p.warn===3){
+    if(p.grace==null) p.grace=graceTotal(p);
+    p.grace-=dt;
+    if(p.grace<=0) runAway();
+  } else p.grace=null;
+}
+function alertStep(p,key,tk,flag,msg,dt){
+  if(p[key]<=ALERT_AT){
+    p[tk]+=dt;
+    if(p[tk]>=ALERT_MISS_SEC && !p[flag]){ p[flag]=true; p.careMiss++; log("⚠️ 케어 미스! "+msg); }
+  } else { p[tk]=0; p[flag]=false; }
+}
+function runAway(){
+  const p=S.pet;
+  p.status="away"; p.awayAt=S.clock; p.place=pick(PLACES); p.trust=10; p.warn=3; p.grace=null;
+  log(`💔 ${p.name}이(가) 집을 나갔어요… 마을 ${p.place}에 있대요.`);
+}
+function personFromPet(p,role){
+  return {id:p.id,name:p.name,genes:p.genes,stats:p.stats,fav:favFruitOf(p.genes),bad:FRUITS[(FRUITS.findIndex(f=>f.id===favFruitOf(p.genes))+4)%FRUITS.length].id,
+    likes:p.genes.eyes,line:"예전엔 저도 누군가의 보살핌을 받았죠.",aff:0,talkAt:0,spouse:null,parents:p.parents,role,gen:p.gen};
+}
+function settlePet(){
+  const p=S.pet;
+  S.people[p.id]=personFromPet(p,"settled");
+  log(`🏡 ${p.name}이(가) 마을 주민으로 정착했어요. 방에 새 알이 놓였어요.`);
+  S.pet=newEgg(); S.pet.gen=p.gen+1;
+}
+function bringBack(){
+  const p=S.pet;
+  p.status="home"; p.careMiss++; p.warn=0; p.neglect=0; p.grace=null; p.hunger=Math.max(p.hunger,40); p.mood=Math.max(p.mood,40);
+  log(`🏠 ${p.name}이(가) 집으로 돌아왔어요. (케어 미스 +1)`);
+}
+
+/* ============ 행동 ============ */
+function feed(fid){
+  const p=S.pet; if(p.stage==="egg"||!S.food[fid]) return;
+  const f=FR[fid]; S.food[fid]--;
+  if(p.status==="away"){
+    p.trust=clamp(p.trust+12,0,100); log(`🍴 ${f.emoji} ${f.name}을(를) 건넸어요. 신뢰도 +12`);
+    if(p.trust>=100) bringBack(); return;
+  }
+  p.hunger=clamp(p.hunger+30,0,100);
+  const fav=favFruitOf(p.genes)===fid;
+  p.mood=clamp(p.mood+(fav?20:6),0,100);
+  Object.entries(f.stat).forEach(([k,v])=>p.stats[k]=clamp(p.stats[k]+v,0,99));
+  const d=hueDelta(p.genes.hue,f.hue); p.genes.hue=(Math.round(p.genes.hue+d*0.3)+360)%360;
+  let note="";
+  if(Math.random()<0.35){ p.genes.pat=f.pat; p.genes.patHue=(f.hue+40)%360; note=" 무늬가 바뀌었어요!"; }
+  if(p.warn===3){ p.neglect=Math.min(p.neglect,POUT_SEC); p.grace=null; log("🍴 밥을 먹고 마음이 풀렸어요. 가출은 취소!"); }
+  else if(p.warn===2){ p.neglect=Math.min(p.neglect,POUT_SEC-1); }
+  log(`🍴 ${p.name}이(가) ${f.emoji} ${f.name}을(를) 먹었어요.${fav?" 제일 좋아하는 열매!":""}${note}`);
+}
+function play(){
+  const p=S.pet; if(p.stage==="egg"||p.status==="away") return;
+  p.mood=clamp(p.mood+25,0,100); p.hunger=clamp(p.hunger-3,0,100);
+  log(`🎈 ${p.name}와(과) 놀아 줬어요.`);
+}
+function plant(i,fid){ const pl=S.plots[i]; if(pl.fruit) return; S.plots[i]={fruit:fid,progress:0,waters:0}; log(`🌱 ${FR[fid].emoji} ${FR[fid].name} 씨앗을 심었어요. 물을 주세요!`); }
+function water(i){ const pl=S.plots[i]; if(!pl.fruit) return; pl.waters++; log("💧 물을 줬어요."); }
+function harvest(i){
+  const pl=S.plots[i]; if(!pl.fruit||pl.progress<FR[pl.fruit].grow) return;
+  const n=ri(2,3); S.food[pl.fruit]+=n; log(`🧺 ${FR[pl.fruit].emoji} ${FR[pl.fruit].name} ${n}개를 수확했어요!`);
+  S.plots[i]={fruit:null,progress:0,waters:0};
+}
+
+/* ============ 마을 ============ */
+function personTalk(id,ci){
+  const pe=S.people[id]; if(!pe) return;
+  if(S.clock-pe.talkAt<TALK_CD*1000){ toast("조금만 있다가 다시 말 걸어 보세요."); return; }
+  const ch=TALK_CHOICES[ci]; if(S.pet.stats.intel<ch.minIntel) return;
+  pe.talkAt=S.clock;
+  const good=pe.likes===ci;
+  const gain=good?12:5; pe.aff=clamp(pe.aff+gain,0,100);
+  S.talk={id,text:good?`${pe.name}: 와, 그런 이야기 좋아해요! (호감도 +${gain})`:`${pe.name}: 음, 그렇군요. (호감도 +${gain})`};
+  save(); render();
+}
+function gift(id){
+  const pe=S.people[id]; const fid=S.giftFruit; if(!pe||!S.food[fid]) return;
+  S.food[fid]--; const f=FR[fid];
+  const d=fid===pe.fav?15:fid===pe.bad?-3:5; pe.aff=clamp(pe.aff+d,0,100);
+  const t=fid===pe.fav?"제일 좋아하는 열매예요!":fid===pe.bad?"으… 이건 별로 안 좋아해요.":"고마워요!";
+  S.talk={id,text:`${pe.name}: ${f.emoji} ${t} (호감도 ${d>=0?"+":""}${d})`};
+  save(); render();
+}
+function proposeChance(pe){ return clamp(0.15+pe.aff/100*0.55+S.pet.stats.charm*0.02,0.05,0.95); }
+function isBlocked(pe){ const p=S.pet; return pe.spouse || p.parents.includes(pe.id); }
+function propose(id){
+  const pe=S.people[id], p=S.pet;
+  if(!pe||p.stage!=="adult"||p.status!=="home"||isBlocked(pe)||pe.aff<50) return;
+  if(S.clock<S.propCd){ toast("조금 뒤에 다시 용기를 내 보세요."); return; }
+  const c=proposeChance(pe);
+  if(Math.random()<c){
+    const me=personFromPet(p,"parent"); me.spouse=pe.id; me.aff=100;
+    pe.spouse=me.id; pe.role=pe.role==="resident"?"resident":pe.role;
+    S.people[me.id]=me;
+    const egg=newEgg([p,pe]);
+    const mut=egg.mutated.length?` 돌연변이: ${egg.mutated.join(", ")}!`:"";
+    S.pet=egg;
+    S.talk=null;
+    log(`💍 청혼 성공! ${p.name}와(과) ${pe.name}이(가) 마을에서 부부가 되었고, 알을 낳았어요.${mut}`);
+  } else {
+    pe.aff=clamp(pe.aff-15,0,100); S.propCd=S.clock+10*60*1000;
+    S.talk={id,text:`${pe.name}: 미안해요, 아직은 마음의 준비가 안 됐어요… (호감도 -15)`};
+    log(`💔 청혼이 거절당했어요. (성공 확률은 ${Math.round(c*100)}%였어요)`);
+  }
+  save(); render();
+}
+function awayAction(kind){
+  const p=S.pet; if(p.status!=="away") return;
+  if(kind==="talk"){
+    if(S.clock-p.talkAt<TALK_CD*1000){ toast("조금만 있다가 다시 말 걸어 보세요."); return; }
+    p.talkAt=S.clock; p.trust=clamp(p.trust+8,0,100); S.talk={id:"pet",text:`${p.name}: …(조금 마음이 풀린 것 같다) 신뢰도 +8`};
+  } else if(kind==="gift"){
+    const fid=S.giftFruit; if(!S.food[fid]) return; S.food[fid]--;
+    const d=favFruitOf(p.genes)===fid?30:20; p.trust=clamp(p.trust+d,0,100);
+    S.talk={id:"pet",text:`${p.name}: ${FR[fid].emoji}… 고마워. 신뢰도 +${d}`};
+  }
+  if(p.trust>=100){ bringBack(); S.talk=null; }
+  save(); render();
+}
+
+/* ============ 렌더 ============ */
+function bar(v,cls=""){ return `<div class="bar ${cls}"><i style="width:${clamp(v,0,100)}%"></i></div>`; }
+function statChips(s){ return Object.entries(STAT_NAME).map(([k,n])=>`<span class="chip">${n} ${s[k]}</span>`).join(""); }
+function fruitBtns(handler,filter){
+  return `<div class="fruits">${FRUITS.filter(filter||(()=>true)).map(f=>`<button class="fruit" ${S.food[f.id]?"":"disabled"} onclick="${handler}('${f.id}')"><b>${f.emoji} ${f.name}</b><span class="muted">${Object.entries(f.stat).map(([k,v])=>STAT_NAME[k]+"+"+v).join(" ")} · ${S.food[f.id]}개</span></button>`).join("")}</div>`;
+}
+function petHeader(){
+  const p=S.pet;
+  const label=p.stage==="egg"?"알":p.name||"이름 없음";
+  return `<div class="card top"><div style="width:72px">${petSVG(p.genes,{stage:p.stage,warn:p.status==="away"?0:p.warn,mood:p.mood})}</div>
+  <div class="info"><div class="name">${esc(label)} <span class="muted">${STAGE_NAME[p.stage]} · ${p.gen}세대 · ${speciesLabel(p.genes)}</span></div>
+  ${p.stage==="egg"?`<div class="muted">부화까지 ${fmt(STAGE_AGE.baby-p.age)}</div>`:`
+  <div class="muted">포만감</div>${bar(p.hunger)}
+  <div class="muted">기분</div>${bar(p.mood,"mood")}
+  <div class="stats">${statChips(p.stats)}<span class="chip">케어 미스 ${p.careMiss}</span></div>`}
+  </div></div>`;
+}
+function homeTab(){
+  const p=S.pet;
+  if(p.status==="away"){
+    return `<div class="card"><div class="bed">🛏️</div><div class="letter">${esc(p.name)}의 편지<br><br>
+    “저 잠깐 나가 있을게요. 마을 ${esc(p.place)}에 있을 거예요. 찾으러 와 주세요…”</div>
+    <p class="muted">${fmt(AWAY_LIMIT-(S.clock-p.awayAt)/1000)} 안에 데려오지 못하면 ${esc(p.name)}은(는) 마을 주민으로 정착해요. 마을 탭에서 찾아보세요.</p></div>`;
+  }
+  if(p.stage==="egg") return `<div class="card"><div class="stage">${petSVG(p.genes,{stage:"egg"})}</div><p class="muted" style="text-align:center">알이 곧 부화해요. ${p.mutated&&p.mutated.length?`돌연변이: ${p.mutated.join(", ")}`:""}</p></div>`;
+  if(!p.named){
+    return `<div class="card"><div class="stage">${petSVG(p.genes,{stage:p.stage,mood:90})}</div>
+    <div class="row" style="justify-content:center"><input type="text" id="nameIn" maxlength="8" placeholder="이름을 지어 주세요" onkeydown="if(event.key==='Enter')doName()"><button class="primary" onclick="doName()">확인</button></div></div>`;
+  }
+  const warnCls=p.warn>=2?"warn":"";
+  const msg=["",`😢 시무룩해 보여요. 밥이나 놀이가 필요해요.`,`😠 삐쳤어요! 빨리 챙겨 주세요.`,`🎒 보따리를 멨어요! 가출까지 ${fmt(p.grace==null?graceTotal(p):p.grace)} 남았어요. 밥을 주면 한 단계 되돌아가요.`][p.warn];
+  return `<div class="card ${warnCls}"><div class="stage ${p.warn?"sad":""}">${petSVG(p.genes,{stage:p.stage,warn:p.warn,mood:p.mood})}</div>
+  ${msg?`<p style="text-align:center;margin:0 0 8px">${msg}</p>`:""}
+  <div class="row" style="justify-content:center"><button onclick="doPlay()">🎈 놀아주기</button></div></div>
+  <h2>🍴 밥주기</h2>${fruitBtns("doFeed")}
+  <p class="muted">열매는 몸 색깔과 무늬를 바꾸고 능력치를 올려요. 취향에 맞는 열매는 기분을 더 올려 줘요. (좋아하는 열매: ${FR[favFruitOf(p.genes)].emoji} ${FR[favFruitOf(p.genes)].name})</p>`;
+}
+function farmTab(){
+  const sel=window._seed||"strawberry";
+  const plots=S.plots.map((pl,i)=>{
+    if(!pl.fruit) return `<div class="plot"><b>빈 밭</b><button onclick="doPlant(${i})">${FR[sel].emoji} ${FR[sel].name} 심기</button></div>`;
+    const f=FR[pl.fruit], half=f.grow/2;
+    const needs=pl.waters===0||(pl.waters===1&&pl.progress>=half);
+    const ready=pl.progress>=f.grow;
+    const pct=pl.progress/f.grow*100;
+    const state=ready?"수확할 수 있어요!":needs?"💧 물이 필요해요":`자라는 중 · ${fmt(f.grow-pl.progress)} 남음`;
+    return `<div class="plot"><b>${f.emoji} ${f.name}</b><div class="bar"><i style="width:${pct}%"></i></div><span style="font-size:13px">${state}</span>
+    ${ready?`<button class="primary" onclick="doHarvest(${i})">🧺 수확</button>`:needs?`<button class="primary" onclick="doWater(${i})">💧 물주기</button>`:""}</div>`;
+  }).join("");
+  return `<h2>🌱 씨앗 고르기</h2><div class="row">${FRUITS.map(f=>`<button class="${f.id===sel?"on":""}" onclick="pickSeed('${f.id}')">${f.emoji} ${f.name}</button>`).join("")}</div>
+  <h2>밭</h2><div class="plots">${plots}</div>
+  <h2>🧺 수확물</h2><div class="row">${FRUITS.map(f=>`<span class="chip">${f.emoji} ${S.food[f.id]}</span>`).join("")}</div>
+  <p class="muted">씨앗은 무한이에요. 처음 심을 때와 절반쯤 자랐을 때 물을 줘야 해요. 자라는 데 ${Math.round(FRUITS[0].grow/60)}~${Math.round(FRUITS[8].grow/60)}분이 걸려요.</p>`;
+}
+function villageTab(){
+  const p=S.pet;
+  let html="";
+  if(p.status==="away"){
+    html+=`<div class="card warn"><div class="res"><div>${petSVG(p.genes,{stage:p.stage==="egg"?"baby":p.stage,warn:2,mood:10})}</div><div class="body">
+      <div class="name">${esc(p.name)} <span class="muted">마을 ${esc(p.place)}에서 풀이 죽어 서 있어요</span></div>
+      <div class="muted">신뢰도 ${Math.floor(p.trust)}/100</div>${bar(p.trust,"trust")}
+      <div class="row"><button onclick="awayAction('talk')">💬 대화</button><button onclick="awayAction('gift')" ${S.food[S.giftFruit]?"":"disabled"}>🎁 선물</button><button onclick="doFeed('${S.giftFruit}')" ${S.food[S.giftFruit]?"":"disabled"}>🍴 밥주기</button></div>
+      ${S.talk&&S.talk.id==="pet"?`<div class="speech">${esc(S.talk.text)}</div>`:""}</div></div></div>`;
+  }
+  html+=`<div class="card"><div class="muted">선물/밥으로 쓸 열매</div><div class="row" style="margin-top:6px">${FRUITS.map(f=>`<button class="${f.id===S.giftFruit?"on":""}" onclick="pickGift('${f.id}')">${f.emoji} ${S.food[f.id]}</button>`).join("")}</div></div>`;
+  const canMarry=p.stage==="adult"&&p.status==="home";
+  Object.values(S.people).forEach(pe=>{
+    const blocked=isBlocked(pe);
+    const tag=pe.spouse?`<span class="chip">💍 ${esc(S.people[pe.spouse]?.name||"배우자")}</span>`:pe.role==="settled"?`<span class="chip">정착한 친구</span>`:"";
+    const parentTag=p.parents.includes(pe.id)?`<span class="chip">👪 부모</span>`:"";
+    const chance=proposeChance(pe);
+    html+=`<div class="card"><div class="res"><div>${petSVG(pe.genes,{stage:"adult",mood:70})}</div><div class="body">
+      <div class="name">${esc(pe.name)} <span class="muted">${speciesLabel(pe.genes)}</span> ${tag}${parentTag}</div>
+      <div class="muted">호감도 ${Math.floor(pe.aff)}/100 · 좋아하는 열매 ${FR[pe.fav].emoji}</div>${bar(pe.aff,"trust")}
+      <div class="speech">“${esc(pe.line)}”</div>
+      ${S.talk&&S.talk.id===pe.id?`<div class="speech" style="background:var(--lemon);color:#5a4a3a">${esc(S.talk.text)}</div>`:""}
+      ${p.stage==="egg"?"":`<div class="row">${TALK_CHOICES.map((c,i)=>`<button ${p.stats.intel>=c.minIntel&&p.status==="home"?"":"disabled"} onclick="doTalk('${pe.id}',${i})">${c.text}${c.minIntel?` <span class="muted">(지능 ${c.minIntel})</span>`:""}</button>`).join("")}
+      <button onclick="doGift('${pe.id}')" ${S.food[S.giftFruit]&&p.status==="home"?"":"disabled"}>🎁 선물</button>
+      ${blocked?"":`<button class="primary" ${canMarry&&pe.aff>=50?"":"disabled"} onclick="doPropose('${pe.id}')">💍 청혼${canMarry&&pe.aff>=50?` (${Math.round(chance*100)}%)`:""}</button>`}</div>`}
+      ${!blocked&&!canMarry?`<div class="muted">청혼은 어른이 되면 할 수 있어요.</div>`:!blocked&&pe.aff<50?`<div class="muted">호감도 50 이상이면 청혼할 수 있어요.</div>`:""}
+    </div></div></div>`;
+  });
+  html+=`<h2>🌳 가족관계도</h2><div class="card">${familyTree()}</div>`;
+  return html;
+}
+function miniNode(person,label){
+  return `<div class="node">${petSVG(person.genes,{stage:"adult",mood:70})}<b>${esc(person.name||"?")}</b><span class="muted">${label}</span></div>`;
+}
+function familyTree(){
+  const p=S.pet;
+  const me={genes:p.genes,name:p.stage==="egg"?"알":p.name};
+  const par=p.parents.map(id=>S.people[id]).filter(Boolean);
+  let h=`<div class="tree">`;
+  const grand=par.flatMap(x=>(x.parents||[]).map(id=>S.people[id]).filter(Boolean));
+  if(grand.length){
+    h+=`<div class="gen">${par.map(x=>{
+      const gp=(x.parents||[]).map(id=>S.people[id]).filter(Boolean);
+      return gp.length?`<div class="couple">${gp.map(g=>miniNode(g,"조부모")).join('<span class="link">💍</span>')}</div>`:"";
+    }).join("")}</div><div class="link">↓</div>`;
+  }
+  if(par.length){
+    h+=`<div class="couple">${par.map(x=>miniNode(x,"부모")).join('<span class="link">💍</span>')}</div><div class="link">↓</div>`;
+  } else h+=`<div class="muted">아직 부모를 알 수 없어요. 첫 세대예요.</div>`;
+  h+=miniNode(me,`나 · ${p.gen}세대`)+`</div>`;
+  return h;
+}
+function render(){
+  const a=document.activeElement;
+  const app=document.getElementById("app");
+  document.getElementById("gen").textContent=`· ${S.pet.gen}세대`;
+  const tabs=[["home","🏠 집"],["farm","🌱 농장"],["village","🏘️ 마을"]];
+  const body=S.tab==="home"?homeTab():S.tab==="farm"?farmTab():villageTab();
+  app.innerHTML=`${petHeader()}
+  <div class="tabs">${tabs.map(([k,n])=>`<button class="${S.tab===k?"on":""}" onclick="setTab('${k}')">${n}</button>`).join("")}</div>
+  ${body}
+  <h2>📜 기록</h2><div class="card log">${S.log.length?S.log.slice(0,10).map(l=>`<div>${esc(l.msg)}</div>`).join(""):"<div>아직 기록이 없어요.</div>"}</div>`;
+  const ni=document.getElementById("nameIn"); if(ni&&!a?.id) ni.focus();
+}
+
+/* ============ 핸들러 ============ */
+function setTab(t){ S.tab=t; S.talk=null; render(); }
+function doFeed(id){ feed(id); save(); render(); }
+function doPlay(){ play(); save(); render(); }
+function doName(){ const v=document.getElementById("nameIn").value.trim(); if(!v) return toast("이름을 입력해 주세요."); S.pet.name=v; S.pet.named=true; log(`🎉 ${v}, 잘 부탁해요!`); save(); render(); }
+function pickSeed(id){ window._seed=id; render(); }
+function doPlant(i){ plant(i,window._seed||"strawberry"); save(); render(); }
+function doWater(i){ water(i); save(); render(); }
+function doHarvest(i){ harvest(i); save(); render(); }
+function pickGift(id){ S.giftFruit=id; render(); }
+function doTalk(id,i){ personTalk(id,i); }
+function doGift(id){ gift(id); }
+function doPropose(id){ propose(id); }
+
+/* ============ 시작 ============ */
+let pressed=false; // 클릭 도중에 화면이 다시 그려져 클릭이 사라지는 것을 막음
+addEventListener("pointerdown",()=>pressed=true);
+addEventListener("pointerup",()=>setTimeout(()=>pressed=false,0));
+addEventListener("pointercancel",()=>pressed=false);
+function boot(){
+  S=load()||newGame();
+  const away=Math.max(0,(Date.now()-S.saved)/1000);
+  S.clock=S.saved; // 저장 시점부터 흐른 시간만큼 모두 반영
+  const before=S.log.length;
+  advance(away);
+  if(away>60){ const n=S.log.length; toast(n>before||S.log.length?"자리를 비운 동안 일어난 일은 기록에서 확인하세요.":""); }
+  S.clock=Date.now();
+  render(); save();
+  let last=Date.now();
+  setInterval(()=>{
+    const now=Date.now(); const dt=(now-last)/1000; last=now;
+    advance(dt);
+    const el=document.activeElement;
+    if(!pressed&&!(el&&el.tagName==="INPUT")) render();
+    save();
+  },1000);
+}
+if(typeof document!=="undefined") boot();
+</script>
+</body>
+</html>
