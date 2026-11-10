@@ -1,0 +1,49 @@
+/* 글꼴 후보 10개. 파일 출처·라이선스는 README의 "글꼴" 항목 참고.
+   weight 400/700 두 가지만 둔다(고운돋움은 400만 있음, 지마켓 산스는 Medium→400).
+   font-display: swap — 글꼴이 오기 전에도 글자가 먼저 보이게 한다. */
+@font-face { font-family: "Pretendard"; font-weight: 400; font-display: swap;
+  src: url("pretendard/Pretendard-Regular.woff2") format("woff2"); }
+@font-face { font-family: "Pretendard"; font-weight: 700; font-display: swap;
+  src: url("pretendard/Pretendard-Bold.woff2") format("woff2"); }
+
+/* 가변 글꼴: 400~700 사이 굵기를 파일 하나로 처리 */
+@font-face { font-family: "Noto Sans KR"; font-weight: 100 900; font-display: swap;
+  src: url("noto-sans-kr/NotoSansKR.woff2") format("woff2"); }
+
+@font-face { font-family: "SUIT"; font-weight: 400; font-display: swap;
+  src: url("suit/SUIT-Regular.woff2") format("woff2"); }
+@font-face { font-family: "SUIT"; font-weight: 700; font-display: swap;
+  src: url("suit/SUIT-Bold.woff2") format("woff2"); }
+
+@font-face { font-family: "Spoqa Han Sans Neo"; font-weight: 400; font-display: swap;
+  src: url("spoqa-han-sans-neo/SpoqaHanSansNeo-Regular.woff2") format("woff2"); }
+@font-face { font-family: "Spoqa Han Sans Neo"; font-weight: 700; font-display: swap;
+  src: url("spoqa-han-sans-neo/SpoqaHanSansNeo-Bold.woff2") format("woff2"); }
+
+@font-face { font-family: "NanumSquare Neo"; font-weight: 400; font-display: swap;
+  src: url("nanum-square-neo/NanumSquareNeo-Regular.woff") format("woff"); }
+@font-face { font-family: "NanumSquare Neo"; font-weight: 700; font-display: swap;
+  src: url("nanum-square-neo/NanumSquareNeo-Bold.woff") format("woff"); }
+
+@font-face { font-family: "IBM Plex Sans KR"; font-weight: 400; font-display: swap;
+  src: url("ibm-plex-sans-kr/IBMPlexSansKR-Regular.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Sans KR"; font-weight: 700; font-display: swap;
+  src: url("ibm-plex-sans-kr/IBMPlexSansKR-Bold.woff2") format("woff2"); }
+
+@font-face { font-family: "Gowun Dodum"; font-weight: 400; font-display: swap;
+  src: url("gowun-dodum/GowunDodum-Regular.woff2") format("woff2"); }
+
+@font-face { font-family: "Gmarket Sans"; font-weight: 400; font-display: swap;
+  src: url("gmarket-sans/GmarketSans-Medium.woff2") format("woff2"); }
+@font-face { font-family: "Gmarket Sans"; font-weight: 700; font-display: swap;
+  src: url("gmarket-sans/GmarketSans-Bold.woff2") format("woff2"); }
+
+@font-face { font-family: "MaruBuri"; font-weight: 400; font-display: swap;
+  src: url("maru-buri/MaruBuri-Regular.woff2") format("woff2"); }
+@font-face { font-family: "MaruBuri"; font-weight: 700; font-display: swap;
+  src: url("maru-buri/MaruBuri-Bold.woff2") format("woff2"); }
+
+@font-face { font-family: "Gowun Batang"; font-weight: 400; font-display: swap;
+  src: url("gowun-batang/GowunBatang-Regular.woff2") format("woff2"); }
+@font-face { font-family: "Gowun Batang"; font-weight: 700; font-display: swap;
+  src: url("gowun-batang/GowunBatang-Bold.woff2") format("woff2"); }
