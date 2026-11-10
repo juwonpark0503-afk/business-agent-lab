@@ -8,13 +8,39 @@
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <h1>(K)now</h1>
-  <p id="status">서버 확인 중…</p>
-  <script>
-    fetch("/api/health").then(r => r.json()).then(d => {
-      document.getElementById("status").textContent =
-        "서버 정상 · 카테고리 " + d.categories.join(", ") + " · 태그 " + d.tag_count + "개";
-    });
-  </script>
+  <header class="top">
+    <strong class="logo">(K)now</strong>
+    <div class="profile">
+      <select id="profile-select" aria-label="프로필 전환"></select>
+      <button id="profile-add" class="small">+ 프로필 만들기</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="view-shelf">
+      <h2 id="shelf-title"></h2>
+      <div class="empty">
+        <div class="shelf-line"></div>
+        <p>아직 선반에 올린 제품이 없어요.</p>
+        <button id="first-product">첫 제품 올리기</button>
+      </div>
+    </section>
+    <section id="view-check" hidden>
+      <h2>확인하기</h2>
+      <p class="muted">사려는 제품과 내 선반이 얼마나 겹치는지 확인하는 화면이에요. 아직 만드는 중이에요.</p>
+    </section>
+    <section id="view-ledger" hidden>
+      <h2>장부</h2>
+      <p class="muted">들임, 비움, 참음 내역이 쌓이는 화면이에요. 아직 만드는 중이에요.</p>
+    </section>
+    <p id="msg" class="msg" role="status"></p>
+  </main>
+
+  <nav class="tabs">
+    <button data-view="shelf" class="active">선반</button>
+    <button data-view="check" class="main">확인하기</button>
+    <button data-view="ledger">장부</button>
+  </nav>
+  <script src="/app.js"></script>
 </body>
 </html>
