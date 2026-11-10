@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KNOW</title>
+</head>
+<body>
+  <h1>KNOW</h1>
+  <p id="status">서버 확인 중…</p>
+  <script>
+    fetch("/api/health").then(r => r.json()).then(d => {
+      document.getElementById("status").textContent =
+        "서버 정상 · 카테고리 " + d.categories.join(", ") + " · 태그 " + d.tag_count + "개";
+    });
+  </script>
+</body>
+</html>
