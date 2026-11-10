@@ -1,0 +1,12 @@
+/* 전역 스타일. 색 값은 이 변수들에만 모은다(명세: 색은 CSS 변수 한 곳에서 관리). */
+:root {
+  --bg: #F6F7F9;       /* 도자기 */
+  --ink: #1E2330;      /* 먹 */
+  --shelf: #C9CED6;    /* 스테인리스 */
+  --faded: #D8DCE3;    /* 꺼진 글자·흐린 요소 */
+  --font: "NanumSquare Neo", system-ui, sans-serif;
+}
+body { margin: 0; padding: 16px; background: var(--bg); color: var(--ink); font-family: var(--font); }
+button, input, textarea, select { font-family: inherit; }
+/* 숫자는 자릿수가 맞게 고정폭 */
+.num { font-variant-numeric: tabular-nums; text-align: right; }
