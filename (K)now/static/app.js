@@ -45,5 +45,34 @@ async function addProfile() {
 $("profile-add").addEventListener("click", addProfile);
 $("first-product").addEventListener("click", () => showMsg("제품 등록 화면은 다음 단계에서 만들어요."));
 
+// 내보내기: 서버가 준 JSON을 파일로 내려받는다.
+$("export").addEventListener("click", async () => {
+  if (!select.value) return;
+  const data = await (await fetch(`/api/profiles/${select.value}/export`)).json();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+  a.download = `know-${data.name}.json`;
+  a.click();
+  showMsg(`"${data.name}" 선반을 파일로 내보냈어요.`);
+});
+
+// 가져오기: 파일을 읽어 새 프로필로 만든다.
+$("import").addEventListener("click", () => $("import-file").click());
+$("import-file").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  let body;
+  try { body = JSON.parse(await file.text()); }
+  catch { showMsg("파일을 읽지 못했어요. 내보내기로 만든 JSON 파일을 선택해 주세요."); return; }
+  const res = await fetch("/api/profiles/import", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  const data = await res.json();
+  if (!res.ok) { showMsg(data.detail); return; }
+  showMsg(`"${data.name}" 프로필로 가져왔어요.`);
+  await loadProfiles(data.id);
+});
+
 // 프로필이 하나도 없으면 먼저 만들게 한다.
 loadProfiles().then(() => { if (select.options.length === 0) addProfile(); });

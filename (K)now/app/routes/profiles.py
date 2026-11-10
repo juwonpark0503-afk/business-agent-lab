@@ -28,3 +28,59 @@ def create_profile(body: NewProfile):
         cur = conn.execute("INSERT INTO profile (name) VALUES (?)", (name,))
         conn.commit()
         return {"id": cur.lastrowid, "name": name}
+
+
+# ---- 내보내기 / 가져오기 (JSON 파일) ----
+# 제품은 카테고리를 id가 아니라 이름으로 저장한다. 다른 컴퓨터의 DB에서도 읽히게 하기 위해서다.
+# 성분 분해(product_ingredient)는 전성분 원문에서 다시 만들 수 있으므로 원문만 담는다.
+PRODUCT_FIELDS = ["name", "brand", "price", "volume", "opened_on", "expires_on", "season_use", "raw_ingredients"]
+
+
+@router.get("/{profile_id}/export")
+def export_profile(profile_id: int):
+    with connect() as conn:
+        p = conn.execute("SELECT name FROM profile WHERE id = ?", (profile_id,)).fetchone()
+        if not p:
+            raise HTTPException(404, "프로필을 찾지 못했어요.")
+        products = [
+            dict(r) for r in conn.execute(
+                "SELECT c.name AS category, p." + ", p.".join(PRODUCT_FIELDS) +
+                " FROM product p JOIN category c ON c.id = p.category_id WHERE p.profile_id = ?",
+                (profile_id,))
+        ]
+        skin = [dict(r) for r in conn.execute(
+            "SELECT recorded_on, skin_type FROM skin_record WHERE profile_id = ? ORDER BY recorded_on", (profile_id,))]
+        saved = [dict(r) for r in conn.execute(
+            "SELECT checked_on, product_name, price FROM saved_money WHERE profile_id = ? ORDER BY checked_on", (profile_id,))]
+    return {"format": "know-profile", "version": 1, "name": p["name"],
+            "products": products, "skin_records": skin, "saved_money": saved}
+
+
+@router.post("/import")
+def import_profile(data: dict):
+    if data.get("format") != "know-profile":
+        raise HTTPException(400, "(K)now에서 내보낸 파일이 아니에요. 내보내기로 만든 JSON 파일을 선택해 주세요.")
+    name = str(data.get("name", "")).strip() or "가져온 프로필"
+    with connect() as conn:
+        # 이름이 겹치면 기존 프로필을 덮어쓰지 않고 새 이름으로 만든다.
+        base, n = name, 1
+        while conn.execute("SELECT 1 FROM profile WHERE name = ?", (name,)).fetchone():
+            n += 1
+            name = f"{base} ({n})"
+        pid = conn.execute("INSERT INTO profile (name) VALUES (?)", (name,)).lastrowid
+        for pr in data.get("products", []):
+            cat = conn.execute("SELECT id FROM category WHERE name = ?", (pr.get("category"),)).fetchone()
+            if not cat:
+                raise HTTPException(400, f"카테고리 '{pr.get('category')}'를 알 수 없어요. 파일을 확인해 주세요.")
+            conn.execute(
+                "INSERT INTO product (profile_id, category_id, " + ", ".join(PRODUCT_FIELDS) + ") VALUES (?,?," +
+                ",".join("?" * len(PRODUCT_FIELDS)) + ")",
+                (pid, cat["id"], *[pr.get(f, "" if f == "raw_ingredients" else None) for f in PRODUCT_FIELDS]))
+        for s in data.get("skin_records", []):
+            conn.execute("INSERT INTO skin_record (profile_id, recorded_on, skin_type) VALUES (?,?,?)",
+                         (pid, s["recorded_on"], s["skin_type"]))
+        for m in data.get("saved_money", []):
+            conn.execute("INSERT INTO saved_money (profile_id, checked_on, product_name, price) VALUES (?,?,?,?)",
+                         (pid, m["checked_on"], m["product_name"], m["price"]))
+        conn.commit()
+    return {"id": pid, "name": name}
