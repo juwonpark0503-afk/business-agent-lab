@@ -1,6 +1,9 @@
 // 화면 전환(선반/확인하기/장부)과 프로필 선택. 프레임워크 없이 바닐라 JS.
 const $ = (id) => document.getElementById(id);
-const select = $("profile-select");
+// 지금 보고 있는 프로필. 목록은 서버에서, 마지막 선택은 브라우저(localStorage)에 기억한다.
+let profiles = [];
+let currentId = null;
+const menu = $("profile-menu");
 
 function showMsg(text) { $("msg").textContent = text; }
 
@@ -13,24 +16,39 @@ document.querySelectorAll(".tabs button").forEach((btn) => {
   });
 });
 
-async function loadProfiles(selectId) {
-  const list = await (await fetch("/api/profiles")).json();
-  select.innerHTML = "";
-  for (const p of list) select.add(new Option(p.name, p.id));
-  if (list.length === 0) return;
-  // 마지막에 고른 프로필을 기억한다(브라우저에만 저장).
-  const saved = selectId ?? localStorage.getItem("profileId");
-  if (saved && list.some((p) => String(p.id) === String(saved))) select.value = saved;
-  localStorage.setItem("profileId", select.value);
-  $("shelf-title").textContent = select.selectedOptions[0].text + "의 선반";
+function openMenu(open) {
+  menu.hidden = !open;
+  $("profile-toggle").setAttribute("aria-expanded", String(open));
 }
+$("profile-toggle").addEventListener("click", (e) => { e.stopPropagation(); openMenu(menu.hidden); });
+document.addEventListener("click", (e) => { if (!menu.contains(e.target)) openMenu(false); });
 
-select.addEventListener("change", () => {
-  localStorage.setItem("profileId", select.value);
-  $("shelf-title").textContent = select.selectedOptions[0].text + "의 선반";
+function selectProfile(id) {
+  const p = profiles.find((x) => String(x.id) === String(id)) ?? profiles[0];
+  currentId = p.id;
+  localStorage.setItem("profileId", p.id);
+  $("profile-toggle").textContent = p.name + "의 선반 ▾";
+  $("shelf-title").textContent = p.name + "의 선반";
+  $("profile-list").innerHTML = profiles.map((x) =>
+    `<button class="menu-item${x.id === p.id ? " current" : ""}" data-id="${x.id}">${x.id === p.id ? "✓ " : ""}${x.name}</button>`
+  ).join("");
+}
+$("profile-list").addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-id]");
+  if (!btn) return;
+  selectProfile(btn.dataset.id);
+  openMenu(false);
+  showMsg("");
 });
 
+async function loadProfiles(selectId) {
+  profiles = await (await fetch("/api/profiles")).json();
+  if (profiles.length === 0) { $("profile-toggle").textContent = "프로필 없음 ▾"; return; }
+  selectProfile(selectId ?? localStorage.getItem("profileId"));
+}
+
 async function addProfile() {
+  openMenu(false);
   const name = prompt("프로필 이름을 입력해 주세요 (예: 나, 친구)");
   if (name === null) return;
   const res = await fetch("/api/profiles", {
@@ -47,8 +65,9 @@ $("first-product").addEventListener("click", () => showMsg("제품 등록 화면
 
 // 내보내기: 서버가 준 JSON을 파일로 내려받는다.
 $("export").addEventListener("click", async () => {
-  if (!select.value) return;
-  const data = await (await fetch(`/api/profiles/${select.value}/export`)).json();
+  openMenu(false);
+  if (!currentId) return;
+  const data = await (await fetch(`/api/profiles/${currentId}/export`)).json();
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
   a.download = `know-${data.name}.json`;
@@ -57,7 +76,7 @@ $("export").addEventListener("click", async () => {
 });
 
 // 가져오기: 파일을 읽어 새 프로필로 만든다.
-$("import").addEventListener("click", () => $("import-file").click());
+$("import").addEventListener("click", () => { openMenu(false); $("import-file").click(); });
 $("import-file").addEventListener("change", async (e) => {
   const file = e.target.files[0];
   e.target.value = "";
@@ -75,4 +94,4 @@ $("import-file").addEventListener("change", async (e) => {
 });
 
 // 프로필이 하나도 없으면 먼저 만들게 한다.
-loadProfiles().then(() => { if (select.options.length === 0) addProfile(); });
+loadProfiles().then(() => { if (profiles.length === 0) addProfile(); });

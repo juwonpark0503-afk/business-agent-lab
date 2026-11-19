@@ -10,16 +10,19 @@
 <body>
   <header class="top">
     <strong class="logo">(K)now</strong>
+    <!-- 상단에는 프로필 전환만 둔다. 만들기·내보내기·가져오기는 이 메뉴 안에 있다. -->
     <div class="profile">
-      <select id="profile-select" aria-label="프로필 전환"></select>
-      <button id="profile-add" class="small">+ 프로필 만들기</button>
+      <button id="profile-toggle" class="small" aria-haspopup="true" aria-expanded="false"></button>
+      <div id="profile-menu" class="profile-menu" hidden>
+        <div id="profile-list"></div>
+        <hr>
+        <button id="profile-add" class="menu-item">+ 프로필 만들기</button>
+        <button id="export" class="menu-item">이 선반 내보내기</button>
+        <button id="import" class="menu-item">선반 가져오기</button>
+      </div>
+      <input type="file" id="import-file" accept=".json,application/json" hidden>
     </div>
   </header>
-  <div class="tools">
-    <button id="export" class="small">선반 내보내기</button>
-    <button id="import" class="small">선반 가져오기</button>
-    <input type="file" id="import-file" accept=".json,application/json" hidden>
-  </div>
 
   <main>
     <section id="view-shelf">

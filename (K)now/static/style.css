@@ -30,4 +30,28 @@ button.small { padding: 6px 10px; font-size: 13px; background: transparent; colo
 .tabs button.active { font-weight: 700; border-bottom: 3px solid var(--ink); border-radius: 0; }
 .tabs button.main { flex: 1.6; max-width: 200px; background: var(--ink); color: #fff; font-weight: 700; padding: 16px 0; border-radius: 10px; }
 .tabs button.main.active { border-bottom: 0; }
-.tools { max-width: 560px; margin: 0 auto 12px; display: flex; gap: 6px; }
+
+/* 성분 사전 확인 화면 */
+a.back { color: var(--ink); font-size: 14px; }
+.dict textarea, .dict input[type=text], .dict input[type=search] { font: inherit; padding: 8px; border: 1px solid var(--shelf); border-radius: 6px; background: #fff; color: var(--ink); box-sizing: border-box; }
+.dict textarea { width: 100%; margin-bottom: 8px; }
+.filters { display: flex; gap: 6px; margin: 12px 0; }
+.filters input { flex: 1; }
+.dict-list { list-style: none; padding: 0; margin: 0 0 40px; }
+.dict-list li { padding: 12px 0; border-bottom: 1px solid var(--faded); line-height: 1.6; }
+.dict-name { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+.small { font-size: 13px; }
+.flag { font-size: 12px; padding: 1px 6px; border: 1px solid var(--ink); border-radius: 4px; }
+.review { display: flex; gap: 8px; align-items: center; margin-top: 4px; }
+.review .note { flex: 1; }
+.try-result { line-height: 1.8; }
+.line-1pct { list-style: none; margin-left: -1.5em; border-top: 2px dashed var(--shelf); color: #6b7280; font-size: 13px; }
+
+/* 프로필 메뉴('내 선반 ▾'를 누르면 펼쳐짐) */
+.profile { position: relative; }
+.profile-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 10; min-width: 180px; padding: 6px 0;
+                background: #fff; border: 1px solid var(--shelf); border-radius: 8px; }
+.profile-menu hr { border: 0; border-top: 1px solid var(--faded); margin: 6px 0; }
+.menu-item { display: block; width: 100%; text-align: left; background: transparent; color: var(--ink); font-weight: 400;
+             padding: 10px 14px; border-radius: 0; }
+.menu-item.current { font-weight: 700; }

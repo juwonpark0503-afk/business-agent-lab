@@ -33,7 +33,10 @@ def create_profile(body: NewProfile):
 # ---- 내보내기 / 가져오기 (JSON 파일) ----
 # 제품은 카테고리를 id가 아니라 이름으로 저장한다. 다른 컴퓨터의 DB에서도 읽히게 하기 위해서다.
 # 성분 분해(product_ingredient)는 전성분 원문에서 다시 만들 수 있으므로 원문만 담는다.
-PRODUCT_FIELDS = ["name", "brand", "price", "volume", "opened_on", "expires_on", "season_use", "raw_ingredients"]
+PRODUCT_FIELDS = ["name", "brand", "price", "volume", "opened_on", "expires_on", "season_use", "raw_ingredients",
+                  "remaining_pct", "remaining_set_on"]
+# 장부는 제품 id 없이 내용만 담는다(가져온 쪽 DB에서는 id가 달라지므로).
+LEDGER_FIELDS = ["entry_on", "kind", "product_name", "amount"]
 
 
 @router.get("/{profile_id}/export")
@@ -50,10 +53,11 @@ def export_profile(profile_id: int):
         ]
         skin = [dict(r) for r in conn.execute(
             "SELECT recorded_on, skin_type FROM skin_record WHERE profile_id = ? ORDER BY recorded_on", (profile_id,))]
-        saved = [dict(r) for r in conn.execute(
-            "SELECT checked_on, product_name, price FROM saved_money WHERE profile_id = ? ORDER BY checked_on", (profile_id,))]
-    return {"format": "know-profile", "version": 1, "name": p["name"],
-            "products": products, "skin_records": skin, "saved_money": saved}
+        ledger = [dict(r) for r in conn.execute(
+            "SELECT " + ", ".join(LEDGER_FIELDS) + " FROM ledger_entry WHERE profile_id = ? ORDER BY entry_on, id",
+            (profile_id,))]
+    return {"format": "know-profile", "version": 2, "name": p["name"],
+            "products": products, "skin_records": skin, "ledger": ledger}
 
 
 @router.post("/import")
@@ -79,8 +83,12 @@ def import_profile(data: dict):
         for s in data.get("skin_records", []):
             conn.execute("INSERT INTO skin_record (profile_id, recorded_on, skin_type) VALUES (?,?,?)",
                          (pid, s["recorded_on"], s["skin_type"]))
+        ledger = list(data.get("ledger", []))
+        # 버전 1 파일의 '참은 돈'은 장부의 '참음'으로 옮긴다.
         for m in data.get("saved_money", []):
-            conn.execute("INSERT INTO saved_money (profile_id, checked_on, product_name, price) VALUES (?,?,?,?)",
-                         (pid, m["checked_on"], m["product_name"], m["price"]))
+            ledger.append({"entry_on": m["checked_on"], "kind": "참음", "product_name": m["product_name"], "amount": m["price"]})
+        for e in ledger:
+            conn.execute("INSERT INTO ledger_entry (profile_id, " + ", ".join(LEDGER_FIELDS) + ") VALUES (?,?,?,?,?)",
+                         (pid, *[e.get(f) for f in LEDGER_FIELDS]))
         conn.commit()
     return {"id": pid, "name": name}

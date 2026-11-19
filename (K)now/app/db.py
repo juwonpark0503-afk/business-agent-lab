@@ -11,6 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DB_PATH = ROOT / "know.db"
 SEED_TAGS = ROOT / "data" / "seed_tags.json"
+SEED_INGREDIENTS = ROOT / "data" / "seed_ingredients.json"
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS profile (
@@ -31,7 +32,10 @@ CREATE TABLE IF NOT EXISTS ingredient (
     name_ko TEXT NOT NULL,
     name_en TEXT,
     source TEXT,
-    is_uncertain INTEGER NOT NULL DEFAULT 0
+    is_uncertain INTEGER NOT NULL DEFAULT 0,   -- 내가(Claude) 분류에 확신이 없는 항목
+    is_preservative INTEGER NOT NULL DEFAULT 0, -- 1% 기준선을 긋는 보존 기능 성분
+    confirmed INTEGER NOT NULL DEFAULT 0,      -- 사용자가 화면에서 확인함
+    review_note TEXT                           -- 사용자가 남긴 수정 의견
 );
 CREATE TABLE IF NOT EXISTS ingredient_alias (
     ingredient_id INTEGER NOT NULL REFERENCES ingredient(id),
@@ -53,13 +57,16 @@ CREATE TABLE IF NOT EXISTS product (
     opened_on TEXT,
     expires_on TEXT,
     season_use TEXT NOT NULL DEFAULT 'all' CHECK (season_use IN ('dry', 'oily', 'all')),
-    raw_ingredients TEXT NOT NULL DEFAULT ''
+    raw_ingredients TEXT NOT NULL DEFAULT '',
+    remaining_pct INTEGER,      -- 남은 양(0~100). NULL이면 직접 조절한 적 없음 -> 개봉일·사용 기한으로 추정
+    remaining_set_on TEXT       -- 남은 양을 마지막으로 조절한 날짜
 );
 CREATE TABLE IF NOT EXISTS product_ingredient (
     product_id INTEGER NOT NULL REFERENCES product(id),
     position INTEGER NOT NULL,
     raw_name TEXT NOT NULL,
-    ingredient_id INTEGER REFERENCES ingredient(id)  -- NULL이면 사전에 없는 '미분류'
+    ingredient_id INTEGER REFERENCES ingredient(id),  -- NULL이면 사전에 없는 '미분류'
+    below_1pct INTEGER NOT NULL DEFAULT 0             -- 첫 보존제 뒤 성분: 1% 이하로 추정
 );
 CREATE TABLE IF NOT EXISTS product_concentration (
     product_id INTEGER NOT NULL REFERENCES product(id),
@@ -72,12 +79,32 @@ CREATE TABLE IF NOT EXISTS skin_record (
     recorded_on TEXT NOT NULL,
     skin_type TEXT NOT NULL CHECK (skin_type IN ('건성', '복합성', '지성'))
 );
-CREATE TABLE IF NOT EXISTS saved_money (
+-- 확인하기 기록. 판정 근거(겹친 성분, 각 점수)를 detail_json에 함께 저장한다.
+CREATE TABLE IF NOT EXISTS check_result (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     profile_id INTEGER NOT NULL REFERENCES profile(id),
     checked_on TEXT NOT NULL,
     product_name TEXT NOT NULL,
-    price INTEGER NOT NULL
+    category_id INTEGER REFERENCES category(id),
+    price INTEGER,
+    raw_ingredients TEXT NOT NULL,
+    verdict TEXT NOT NULL CHECK (verdict IN ('No', 'Know', 'Now')),
+    similarity REAL,                                   -- 가장 비슷한 보유 제품과의 유사도(0~1)
+    closest_product_id INTEGER REFERENCES product(id),
+    detail_json TEXT NOT NULL DEFAULT '{}',
+    decision TEXT CHECK (decision IN ('안 사기로 함', '샀어요')),  -- 아직 안 골랐으면 NULL
+    revisit_on TEXT                                    -- '안 사기로 함'일 때 다시 볼 날짜
+);
+-- 장부: 들임(구매), 비움(다 씀), 참음(확인 후 안 삼)이 날짜순으로 쌓인다.
+CREATE TABLE IF NOT EXISTS ledger_entry (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    profile_id INTEGER NOT NULL REFERENCES profile(id),
+    entry_on TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('들임', '비움', '참음')),
+    product_name TEXT NOT NULL,
+    amount INTEGER NOT NULL DEFAULT 0,
+    product_id INTEGER REFERENCES product(id),
+    check_id INTEGER REFERENCES check_result(id)
 );
 """
 
@@ -89,10 +116,31 @@ def connect() -> sqlite3.Connection:
     return conn
 
 
+# 이미 만들어진 know.db에 나중에 추가한 칸. CREATE TABLE IF NOT EXISTS는 기존 테이블에 칸을 더하지 않으므로
+# 없는 칸만 ALTER TABLE로 붙인다.
+ADDED_COLUMNS = [
+    ("ingredient", "is_preservative", "INTEGER NOT NULL DEFAULT 0"),
+    ("ingredient", "confirmed", "INTEGER NOT NULL DEFAULT 0"),
+    ("ingredient", "review_note", "TEXT"),
+    ("product", "remaining_pct", "INTEGER"),
+    ("product", "remaining_set_on", "TEXT"),
+    ("product_ingredient", "below_1pct", "INTEGER NOT NULL DEFAULT 0"),
+]
+
+
+def _add_missing_columns(conn: sqlite3.Connection) -> None:
+    for table, col, ddl in ADDED_COLUMNS:
+        cols = [r["name"] for r in conn.execute(f"PRAGMA table_info({table})")]
+        if col not in cols:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {ddl}")
+
+
 def init_db() -> None:
-    """테이블을 만들고, 비어 있으면 카테고리와 태그 시드를 넣는다."""
+    """테이블을 만들고, 카테고리·태그·성분 사전 시드를 넣는다."""
     with connect() as conn:
         conn.executescript(SCHEMA)
+        _add_missing_columns(conn)
+        conn.execute("DROP TABLE IF EXISTS saved_money")  # 장부(ledger_entry)의 '참음'으로 대체됨
         seed = json.loads(SEED_TAGS.read_text(encoding="utf-8"))
         for name in seed["categories"]:
             conn.execute("INSERT OR IGNORE INTO category (name) VALUES (?)", (name,))
@@ -101,3 +149,45 @@ def init_db() -> None:
                 "INSERT OR IGNORE INTO tag (name, kind) VALUES (?, ?)",
                 (tag["name"], tag["kind"]),
             )
+        seed_ingredients(conn)
+
+
+def seed_ingredients(conn: sqlite3.Connection) -> None:
+    """성분 사전 시드를 넣는다. 한글명이 같은 성분은 새로 만들지 않고 내용을 갱신한다.
+
+    사용자가 화면에서 남긴 확인 표시(confirmed)와 메모(review_note)는 건드리지 않는다.
+    """
+    seed = json.loads(SEED_INGREDIENTS.read_text(encoding="utf-8"))
+    tag_ids = {r["name"]: r["id"] for r in conn.execute("SELECT id, name FROM tag")}
+    for e in seed["ingredients"]:
+        source = seed["sources"][e["src"]]
+        values = (e.get("en"), source, int(e.get("unsure", False)), int(e.get("pres", False)))
+        row = conn.execute("SELECT id FROM ingredient WHERE name_ko = ?", (e["ko"],)).fetchone()
+        if row:
+            ing_id = row["id"]
+            conn.execute("UPDATE ingredient SET name_en=?, source=?, is_uncertain=?, is_preservative=? WHERE id=?",
+                         (*values, ing_id))
+        else:
+            ing_id = conn.execute(
+                "INSERT INTO ingredient (name_ko, name_en, source, is_uncertain, is_preservative) VALUES (?,?,?,?,?)",
+                (e["ko"], *values)).lastrowid
+        # 별칭과 태그는 시드 내용으로 다시 채운다.
+        conn.execute("DELETE FROM ingredient_alias WHERE ingredient_id = ?", (ing_id,))
+        conn.execute("DELETE FROM ingredient_tag WHERE ingredient_id = ?", (ing_id,))
+        for alias in e.get("aka", []):
+            conn.execute("INSERT INTO ingredient_alias (ingredient_id, alias) VALUES (?, ?)", (ing_id, alias))
+        for tag in e["tags"]:
+            conn.execute("INSERT INTO ingredient_tag (ingredient_id, tag_id) VALUES (?, ?)", (ing_id, tag_ids[tag]))
+
+
+def load_lookup(conn: sqlite3.Connection) -> tuple[dict[str, int], set[int]]:
+    """DB의 사전으로 찾기 표와 보존제 id 집합을 만든다(app/core/dictionary.py에 넘길 재료)."""
+    from app.core.dictionary import build_lookup
+
+    names: dict[int, list[str]] = {}
+    for r in conn.execute("SELECT id, name_ko, name_en FROM ingredient"):
+        names[r["id"]] = [r["name_ko"]] + ([r["name_en"]] if r["name_en"] else [])
+    for r in conn.execute("SELECT ingredient_id, alias FROM ingredient_alias"):
+        names[r["ingredient_id"]].append(r["alias"])
+    preservatives = {r["id"] for r in conn.execute("SELECT id FROM ingredient WHERE is_preservative = 1")}
+    return build_lookup(list(names.items())), preservatives

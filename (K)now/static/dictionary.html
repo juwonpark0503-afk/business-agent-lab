@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>성분 사전 확인 - (K)now</title>
+  <link rel="stylesheet" href="/fonts/fonts.css">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="top">
+    <strong class="logo">(K)now</strong>
+    <a href="/" class="back">선반으로 돌아가기</a>
+  </header>
+  <main class="dict">
+    <h2>성분 사전 확인</h2>
+    <p class="muted">Claude가 만든 초안이에요. 항목마다 맞으면 "맞아요"에 체크하고, 고칠 점은 메모에 적어 주세요.
+      메모는 바로 저장되고, 나중에 Claude가 읽고 사전을 고쳐요.</p>
+    <p id="summary" class="num-left"></p>
+
+    <div class="filters">
+      <input id="search" type="search" placeholder="성분 이름으로 찾기" aria-label="성분 이름으로 찾기">
+      <select id="filter" aria-label="보기">
+        <option value="all">전체</option>
+        <option value="uncertain">Claude가 확신 없는 항목</option>
+        <option value="todo">아직 확인 안 한 항목</option>
+        <option value="noted">메모를 남긴 항목</option>
+        <option value="pres">보존제(1% 기준선)</option>
+      </select>
+    </div>
+    <ul id="list" class="dict-list"></ul>
+
+    <h2 id="try">전성분 읽기 시험</h2>
+    <p class="muted">쇼핑몰에서 복사한 전성분을 붙여넣으면 어떻게 읽히는지 보여줘요. 저장되지는 않아요.</p>
+    <textarea id="try-text" rows="5" placeholder="예: 정제수, 나이아신아마이드, 글리세린, 1,2-헥산다이올, ..."></textarea>
+    <button id="try-run">성분 읽어 보기</button>
+    <p id="try-msg" class="msg" role="status"></p>
+    <ol id="try-result" class="try-result"></ol>
+  </main>
+  <script src="/dictionary.js"></script>
+</body>
+</html>
