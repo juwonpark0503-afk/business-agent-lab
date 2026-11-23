@@ -166,6 +166,7 @@ def init_db() -> None:
                 (tag["name"], tag["kind"]),
             )
         seed_ingredients(conn)
+        refresh_products(conn)
 
 
 def seed_ingredients(conn: sqlite3.Connection) -> None:
@@ -216,3 +217,19 @@ def load_tags(conn: sqlite3.Connection) -> dict[int, dict[str, list[str]]]:
                           " JOIN tag t ON t.id = it.tag_id ORDER BY t.id"):
         tags.setdefault(r["ingredient_id"], {"효능": [], "특성": []})[r["kind"]].append(r["name"])
     return tags
+
+
+def refresh_products(conn: sqlite3.Connection) -> None:
+    """모든 제품의 전성분을 지금 사전과 규칙으로 다시 읽는다(서버를 켤 때마다).
+
+    사전에 성분을 더하거나 1% 기준선 규칙을 바꾸면 이미 올린 제품에도 바로 반영되게 하기 위해서다.
+    """
+    from app.core.dictionary import analyze
+
+    lookup, preservatives = load_lookup(conn)
+    for p in conn.execute("SELECT id, raw_ingredients FROM product").fetchall():
+        items = analyze(p["raw_ingredients"], lookup, preservatives)
+        conn.execute("DELETE FROM product_ingredient WHERE product_id = ?", (p["id"],))
+        conn.executemany(
+            "INSERT INTO product_ingredient (product_id, position, raw_name, ingredient_id, below_1pct) VALUES (?,?,?,?,?)",
+            [(p["id"], it["position"], it["raw_name"], it["ingredient_id"], int(it["below_1pct"])) for it in items])

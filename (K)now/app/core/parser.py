@@ -60,16 +60,49 @@ def name_candidates(raw: str) -> list[str]:
     return candidates
 
 
-def mark_below_1pct(is_preservative: list[bool]) -> list[bool]:
-    """성분마다 '1% 이하로 추정'인지 표시한다.
+# 성분 이름 옆 괄호의 함량. 예: "(1,000ppm)", "(0.1ppm)", "(2.08ppb)", "(5%)"
+_AMOUNT = re.compile(r"[(\[]\s*([\d.,]+)\s*(ppm|ppb|%)\s*[)\]]", re.IGNORECASE)
+_TO_PERCENT = {"%": 1.0, "ppm": 1e-4, "ppb": 1e-7}  # 1% = 10,000ppm = 10,000,000ppb
 
-    전성분은 함량 순서로 적고, 보존제는 보통 1% 안팎으로 넣는다.
-    그래서 처음 나오는 보존제를 1% 기준선으로 보고, 그 뒤 성분을 1% 이하로 추정한다.
-    (보존제 자신은 기준선 위로 둔다.) 보존제가 없으면 모두 False.
+
+def labeled_percent(raw_name: str) -> float | None:
+    """성분표에 함량이 적혀 있으면 %로 바꿔 돌려준다. 없으면 None.
+
+    예: "소듐하이알루로네이트(1,000ppm)" -> 0.1, "나이아신아마이드(5%)" -> 5.0
+    (여기서 쉼표는 천 단위 구분이다. 1,000ppm = 1000ppm)
     """
-    marks, seen = [], False
-    for pres in is_preservative:
-        marks.append(seen)
+    m = _AMOUNT.search(raw_name)
+    if not m:
+        return None
+    try:
+        number = float(m.group(1).replace(",", ""))
+    except ValueError:
+        return None
+    return number * _TO_PERCENT[m.group(2).lower()]
+
+
+def mark_below_1pct(is_preservative: list[bool], percents: list[float | None] | None = None) -> list[bool]:
+    """성분마다 '1% 이하로 추정'인지 표시한다. (2026-11-23 사용자가 고른 3번 방식)
+
+    전성분은 함량 순서로 적는다. 1% 기준선은 아래 둘 중 더 앞쪽에 긋는다.
+    1) 성분표에 1% 미만 함량이 적힌 성분(예: "(1,000ppm)" = 0.1%): 그 성분부터 1% 이하가 확실하다.
+    2) 처음 나오는 보존제(페녹시에탄올 등. 보통 1% 안팎으로 넣는다): 그 바로 뒤부터 1% 이하로 추정.
+       (헥산다이올 같은 보존 '보조' 성분은 1%보다 많이 넣는 경우가 흔해 여기서 쓰지 않는다.)
+    단, 1% 이상 함량이 적힌 성분(예: "(5%)")은 기준선 위에 있어야 하므로 선을 그 뒤로 민다.
+    둘 다 없으면 모두 False(선을 긋지 않음).
+    """
+    n = len(is_preservative)
+    percents = percents or [None] * n
+    line = n  # 이 위치(0부터)부터 1% 이하
+    for i, pct in enumerate(percents):
+        if pct is not None and pct < 1:
+            line = i
+            break
+    for i, pres in enumerate(is_preservative):
         if pres:
-            seen = True
-    return marks
+            line = min(line, i + 1)
+            break
+    for i, pct in enumerate(percents):
+        if pct is not None and pct >= 1 and i >= line:
+            line = i + 1
+    return [i >= line for i in range(n)]

@@ -2,7 +2,7 @@
 
 찾기 표: 정규화한 이름 -> 성분 id. 한글명, 영문명, 흔한 표기 차이(aka)를 모두 넣는다.
 """
-from app.core.parser import mark_below_1pct, name_candidates, normalize, split_ingredients
+from app.core.parser import labeled_percent, mark_below_1pct, name_candidates, normalize, split_ingredients
 
 
 def build_lookup(entries: list[tuple[int, list[str]]]) -> dict[str, int]:
@@ -38,7 +38,7 @@ def analyze(text: str, lookup: dict[str, int], preservative_ids: set[int]) -> li
     """
     names = split_ingredients(text)
     ids = [find(lookup, n) for n in names]
-    below = mark_below_1pct([i in preservative_ids for i in ids])
+    below = mark_below_1pct([i in preservative_ids for i in ids], [labeled_percent(n) for n in names])
     return [
         {"position": pos, "raw_name": name, "ingredient_id": ing_id, "below_1pct": b}
         for pos, (name, ing_id, b) in enumerate(zip(names, ids, below), start=1)

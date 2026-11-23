@@ -1,5 +1,5 @@
 from app.core.dictionary import analyze, build_lookup, find
-from app.core.parser import mark_below_1pct, name_candidates, normalize, split_ingredients
+from app.core.parser import labeled_percent, mark_below_1pct, name_candidates, normalize, split_ingredients
 
 
 def test_쉼표와_줄바꿈으로_나눈다():
@@ -32,6 +32,24 @@ def test_괄호_밖과_안을_후보로():
 def test_1퍼센트_기준선은_첫_보존제_뒤부터():
     assert mark_below_1pct([False, True, False, True, False]) == [False, False, True, True, True]
     assert mark_below_1pct([False, False]) == [False, False]
+
+
+def test_성분표의_함량_읽기():
+    assert labeled_percent("소듐하이알루로네이트(1,000ppm)") == 0.1
+    assert labeled_percent("나이아신아마이드(5%)") == 5.0
+    assert abs(labeled_percent("소듐하이알루로네이트크로스폴리머(2.08ppb)") - 2.08e-7) < 1e-12
+    assert labeled_percent("병풀추출물(10,000ppm)") == 1.0
+    assert labeled_percent("정제수(Water)") is None
+
+
+def test_1퍼센트_기준선은_적힌_함량과_보존제_중_앞쪽():
+    no = [False] * 5
+    # 3번째에 0.1%가 적혀 있으면 3번째부터 1% 이하(보존제가 없어도)
+    assert mark_below_1pct(no, [None, None, 0.1, None, None]) == [False, False, True, True, True]
+    # 보존제(2번째)가 더 앞이면 그 뒤부터
+    assert mark_below_1pct([False, True, False, False, False], [None, None, None, 0.1, None]) == [False, False, True, True, True]
+    # 5% 성분은 1% 위에 있어야 하므로 선을 그 뒤로 민다
+    assert mark_below_1pct([True, False, False, False, False], [None, None, 5.0, None, None]) == [False, False, False, True, True]
 
 
 def test_사전에서_찾기와_분석():
