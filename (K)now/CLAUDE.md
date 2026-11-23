@@ -56,6 +56,7 @@
 - [x] 4단계: 성분 사전 시드(216개, `data/seed_ingredients.json`) + 파서(`app/core/parser.py`, `dictionary.py`)
       + DB 구조 변경(ledger_entry, check_result, 남은 양, below_1pct, saved_money 삭제) + 상단 버튼을 프로필 메뉴로.
       사전 확인 화면 `/dictionary.html`(항목별 "맞아요"·메모는 DB `ingredient.confirmed/review_note`에 저장).
+      2026-11-23 실제 제품(토리든 다이브인 세럼)의 미분류 10개를 사전에 추가(227개, 말라카이트추출물은 확신 없음).
       2026-11-23: 사용자가 성분 지식이 없어 직접 확인은 하지 않기로 함 → Claude가 확신 없던 24개를 다시 검토.
       유용성감초추출물(고시 미백)과 일반 감초뿌리추출물을 분리(217개). 남은 확신 없음 1개: 글리세릴스테아레이트
       (유화제인데 유분·밀폐 태그라 쓰는 시기 추천을 끌 수 있음) → 8단계에서 실제 제품으로 확인.

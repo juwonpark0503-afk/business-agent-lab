@@ -238,6 +238,16 @@
     {"ko": "유제놀", "en": "Eugenol", "aka": [], "tags": ["향료"], "src": "향료표시"},
     {"ko": "쿠마린", "en": "Coumarin", "aka": [], "tags": ["향료"], "src": "향료표시"},
     {"ko": "헥실신남알", "en": "Hexyl Cinnamal", "aka": ["헥실신나말"], "tags": ["향료"], "src": "향료표시"},
-    {"ko": "라벤더오일", "en": "Lavandula Angustifolia (Lavender) Oil", "aka": ["라벤더유", "라벤더꽃오일"], "tags": ["향료", "자극 주의"], "src": "초안"}
+    {"ko": "라벤더오일", "en": "Lavandula Angustifolia (Lavender) Oil", "aka": ["라벤더유", "라벤더꽃오일"], "tags": ["향료", "자극 주의"], "src": "초안"},
+    {"ko": "소듐하이알루로네이트크로스폴리머", "en": "Sodium Hyaluronate Crosspolymer", "aka": [], "tags": ["수분"], "src": "검토"},
+    {"ko": "하이드롤라이즈드소듐하이알루로네이트", "en": "Hydrolyzed Sodium Hyaluronate", "aka": [], "tags": ["수분"], "src": "검토"},
+    {"ko": "2,3-부탄다이올", "en": "2,3-Butanediol", "aka": ["2,3-부탄디올"], "tags": ["수분"], "src": "검토"},
+    {"ko": "버지니아풍년화잎추출물", "en": "Hamamelis Virginiana (Witch Hazel) Leaf Extract", "aka": ["위치하젤잎추출물", "Hamamelis Virginiana Leaf Extract"], "tags": ["진정", "피지·모공"], "src": "검토"},
+    {"ko": "말라카이트추출물", "en": "Malachite Extract", "aka": [], "tags": ["항산화"], "src": "검토", "unsure": true},
+    {"ko": "글리세릴아크릴레이트/아크릴릭애씨드코폴리머", "en": "Glyceryl Acrylate/Acrylic Acid Copolymer", "aka": [], "tags": ["수분"], "src": "검토"},
+    {"ko": "피브이엠/엠에이코폴리머", "en": "PVM/MA Copolymer", "aka": [], "tags": [], "src": "검토"},
+    {"ko": "폴리글리세릴-10라우레이트", "en": "Polyglyceryl-10 Laurate", "aka": [], "tags": [], "src": "검토"},
+    {"ko": "황금추출물", "en": "Scutellaria Baicalensis Root Extract", "aka": ["황금뿌리추출물"], "tags": ["진정", "항산화", "트러블"], "src": "검토"},
+    {"ko": "모란뿌리추출물", "en": "Paeonia Suffruticosa Root Extract", "aka": ["목단피추출물"], "tags": ["진정", "항산화"], "src": "검토"}
   ]
 }
