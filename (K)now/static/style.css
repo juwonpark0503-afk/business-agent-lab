@@ -5,6 +5,21 @@
   --shelf: #C9CED6;    /* 스테인리스 */
   --faded: #D8DCE3;    /* 꺼진 글자·흐린 요소 */
   --font: "NanumSquare Neo", system-ui, sans-serif;
+  /* 효능별 병 속 액체 색(2026-11-23 사용자가 고름: 또렷한 안에서 채도 20% 낮춤).
+     이름은 영어로 둔다. 효능 이름과의 연결은 static/bottles.js의 EFFECT_VARS. */
+  --eff-hydration: #C3E2F4;   /* 수분 */
+  --eff-moisture: #74ACD9;    /* 보습 */
+  --eff-brightening: #F3D262; /* 미백·톤 */
+  --eff-wrinkle: #9770B6;     /* 주름 */
+  --eff-firming: #E48A79;     /* 탄력 */
+  --eff-soothing: #A8D6AD;    /* 진정 */
+  --eff-exfoliating: #BBD15E; /* 각질 */
+  --eff-barrier: #4D60A7;     /* 장벽 */
+  --eff-antioxidant: #885D3F; /* 항산화 */
+  --eff-sebum: #5BB2A9;       /* 피지·모공 */
+  --eff-trouble: #508C5E;     /* 트러블 */
+  --eff-repair: #D47A9D;      /* 재생 */
+  --eff-none: #E4E7EC;        /* 효능을 모를 때(사전에 없는 성분뿐) */
 }
 body { margin: 0; padding: 16px; background: var(--bg); color: var(--ink); font-family: var(--font); }
 button, input, textarea, select { font-family: inherit; }

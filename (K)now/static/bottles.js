@@ -40,11 +40,21 @@ function shapeKey(category, container) {
   return BOTTLE_SHAPES[key] ? key : category;
 }
 
+// 효능 이름 -> 색 변수(static/style.css). 색 값은 CSS 한 곳에서만 관리한다.
+const EFFECT_VARS = {
+  "수분": "--eff-hydration", "보습": "--eff-moisture", "미백·톤": "--eff-brightening", "주름": "--eff-wrinkle",
+  "탄력": "--eff-firming", "진정": "--eff-soothing", "각질": "--eff-exfoliating", "장벽": "--eff-barrier",
+  "항산화": "--eff-antioxidant", "피지·모공": "--eff-sebum", "트러블": "--eff-trouble", "재생": "--eff-repair",
+};
+function effectColor(effect) {
+  return `var(${EFFECT_VARS[effect] || "--eff-none"})`;
+}
+
 let bottleSeq = 0; // clipPath id가 겹치지 않게 붙이는 번호
 
 /**
  * 병 하나의 SVG 문자열을 만든다.
- * category: "세럼" 등 또는 shapeKey()가 돌려준 값("크림:튜브"), color: 액체 색(CSS 값), fill: 남은 양 0~100
+ * category: "세럼" 등 또는 shapeKey()가 돌려준 값("크림:튜브"), color: 액체 색(CSS 값. 보통 effectColor(효능)), fill: 남은 양 0~100
  * opts.outline: 윤곽선만(확인하기의 사려는 제품), opts.frosted: 휴면 중(흐리게), opts.dusty: 잠자는 자산(먼지 선)
  */
 function bottleSVG(category, color, fill = 70, opts = {}) {
@@ -65,7 +75,7 @@ function bottleSVG(category, color, fill = 70, opts = {}) {
   if (!opts.outline) {
     out.push(`<path d="${s.body}" fill="#fff"/>`);
     // 액체: 몸통 모양으로 잘라서 아래에서부터 채운다
-    out.push(`<rect x="0" y="${liquidTop}" width="60" height="${120 - liquidTop}" fill="${color}" clip-path="url(#${id})"/>`);
+    out.push(`<rect x="0" y="${liquidTop}" width="60" height="${120 - liquidTop}" style="fill:${color}" clip-path="url(#${id})"/>`);
     out.push(s.inner);
   }
   out.push(`<path d="${s.body}" fill="none" ${line}${dash}/>`);
