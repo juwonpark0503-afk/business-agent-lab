@@ -59,7 +59,8 @@ CREATE TABLE IF NOT EXISTS product (
     season_use TEXT NOT NULL DEFAULT 'all' CHECK (season_use IN ('dry', 'oily', 'all')),
     raw_ingredients TEXT NOT NULL DEFAULT '',
     remaining_pct INTEGER,      -- 남은 양(0~100). NULL이면 직접 조절한 적 없음 -> 개봉일·사용 기한으로 추정
-    remaining_set_on TEXT       -- 남은 양을 마지막으로 조절한 날짜
+    remaining_set_on TEXT,      -- 남은 양을 마지막으로 조절한 날짜
+    container TEXT              -- 병 그림 모양. 크림만 '단지'/'튜브' 중 고름. NULL이면 카테고리 기본 모양
 );
 CREATE TABLE IF NOT EXISTS product_ingredient (
     product_id INTEGER NOT NULL REFERENCES product(id),
@@ -124,6 +125,7 @@ ADDED_COLUMNS = [
     ("ingredient", "review_note", "TEXT"),
     ("product", "remaining_pct", "INTEGER"),
     ("product", "remaining_set_on", "TEXT"),
+    ("product", "container", "TEXT"),
     ("product_ingredient", "below_1pct", "INTEGER NOT NULL DEFAULT 0"),
 ]
 
