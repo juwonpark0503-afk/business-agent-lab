@@ -40,10 +40,13 @@ def test_사전에_없는_성분은_효능에_넣지_않는다():
 
 
 def test_쓰는_시기_추천():
+    tags = {**TAGS, 5: {"효능": ["피지·모공"], "특성": []}}
     # 유분·밀폐 성분이 앞쪽에 있으면 건조할 때용
-    assert recommend_season(items(3, 1), TAGS) == "dry"
-    # 1% 기준선 위에 유분·밀폐 성분이 없으면 유분 많을 때용
-    assert recommend_season(items(1, 2, 4, 3, line_after=3), TAGS) == "oily"
-    # 그 사이(앞쪽은 아니지만 기준선 위)면 연중
+    assert recommend_season(items(3, 1), tags) == "dry"
+    # 유분 성분이 없는 수분 제품은 건성 피부에도 쓰므로 연중
+    assert recommend_season(items(1, 2, 4), tags) == "all"
+    # 주력 효능이 피지·모공이면 유분 많을 때용
+    assert recommend_season(items(5, 1, 4), tags) == "oily"
+    # 유분 성분이 앞쪽을 벗어나 있으면 건조할 때용이 아니다
     filler = [None] * config.OIL_DRY_WITHIN
-    assert recommend_season(items(*filler, 3), TAGS) == "all"
+    assert recommend_season(items(*filler, 3), tags) == "all"

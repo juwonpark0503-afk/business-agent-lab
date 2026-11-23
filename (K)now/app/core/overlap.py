@@ -45,20 +45,19 @@ def main_effect(profile: dict[str, float]) -> str | None:
 
 
 def recommend_season(items: list[dict], tags_of: dict[int, dict]) -> str:
-    """'유분·밀폐' 성분의 위치를 보고 쓰는 시기를 추천한다. 최종 선택은 사용자가 한다.
+    """쓰는 시기를 추천한다. 최종 선택은 사용자가 한다.
 
-    - 앞쪽(OIL_DRY_WITHIN번째 안)에 유분·밀폐 성분이 있으면 'dry'(건조할 때용)
-    - 1% 기준선 위에 유분·밀폐 성분이 하나도 없으면 'oily'(유분 많을 때용)
-    - 그 사이면 'all'(연중)
+    - 앞쪽(OIL_DRY_WITHIN번째 안)에 유분·밀폐 성분이 있으면 'dry'(건조할 때용): 리치한 제품
+    - 아니고 주력 효능이 피지·모공·트러블이면 'oily'(유분 많을 때용): 유분 많은 피부를 위해 만든 제품
+    - 그 밖은 'all'(연중). 유분이 없는 수분 제품도 건성 피부에 쓰므로 연중이다.
     """
-    oil_positions = [
-        it["position"] for it in items
-        if it["ingredient_id"] is not None
+    oily_front = any(
+        it["position"] <= config.OIL_DRY_WITHIN and it["ingredient_id"] is not None
         and "유분·밀폐" in tags_of.get(it["ingredient_id"], {}).get("특성", [])
-        and not it["below_1pct"]
-    ]
-    if any(p <= config.OIL_DRY_WITHIN for p in oil_positions):
+        for it in items
+    )
+    if oily_front:
         return "dry"
-    if not oil_positions:
+    if main_effect(effect_profile(items, tags_of)) in config.OILY_SKIN_EFFECTS:
         return "oily"
     return "all"

@@ -75,7 +75,7 @@ function openSheet(p) {
     </div>
     <p class="effect-line">
       <span class="swatch" style="background:${effectColor(p.main_effect)}"></span>
-      주력 효능 <strong>${esc(p.main_effect ?? "모름")}</strong>${others.length ? ` · 함께: ${others.map(esc).join(", ")}` : ""}
+      주력 효능 <strong>${esc(p.main_effect ?? "모름")}</strong>${others.length ? ` · 보조 효능: ${others.map(esc).join(", ")}` : ""}
     </p>
     <dl class="facts">
       ${row("카테고리", esc(p.category + (p.container ? " · " + p.container : "")))}
