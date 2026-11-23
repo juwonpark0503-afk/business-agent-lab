@@ -45,7 +45,7 @@
 
     <!-- 제품 등록 -->
     <section id="view-add" hidden>
-      <h2>제품 올리기</h2>
+      <h2 id="add-title">제품 올리기</h2>
       <form id="add-form" class="form" novalidate>
         <label>카테고리
           <select name="category" id="f-category">
@@ -58,13 +58,19 @@
         <label>제품명 <input name="name" required autocomplete="off"></label>
         <label>브랜드 <input name="brand" autocomplete="off"></label>
         <div class="two">
-          <label>가격(원) <input name="price" inputmode="numeric" autocomplete="off"></label>
+          <label>산 가격(원) <input name="price" inputmode="numeric" placeholder="실제로 낸 돈" autocomplete="off"></label>
           <label>용량 <input name="volume" placeholder="예: 50ml" autocomplete="off"></label>
         </div>
         <div class="two">
-          <label>개봉일 <input name="opened_on" type="date"></label>
-          <label>사용 기한 <input name="expires_on" type="date"></label>
+          <label>개봉일 <input name="opened_on" type="date" id="f-opened"></label>
+          <label>사용 기한 <input name="expires_on" type="date" id="f-expires"></label>
         </div>
+        <p class="muted small hint">안 뜯었으면 개봉일은 비워 두세요. 사용 기한은 용기에 적힌 날짜예요.</p>
+        <label>개봉 후 사용기간
+          <span class="inline"><input name="pao_months" id="f-pao" inputmode="numeric" value="12" class="short"> 개월
+            <span class="muted small">용기의 열린 뚜껑 그림 옆 숫자(예: 12M)</span></span>
+        </label>
+        <p id="f-useby" class="small"></p>
         <label>남은 양 <span id="f-remaining-text" class="muted">정하지 않으면 개봉일과 사용 기한으로 추정해요</span>
           <input name="remaining" id="f-remaining" type="range" min="0" max="100" step="5" value="100">
         </label>
@@ -87,7 +93,7 @@
         </details>
         <div class="actions">
           <button type="button" id="add-cancel" class="small">취소</button>
-          <button type="submit">선반에 올리기</button>
+          <button type="submit" id="add-submit">선반에 올리기</button>
         </div>
       </form>
     </section>

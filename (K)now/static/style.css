@@ -25,6 +25,8 @@ body { margin: 0; padding: 16px; background: var(--bg); color: var(--ink); font-
 button, input, textarea, select { font-family: inherit; }
 /* 슬라이더·라디오도 먹색으로(색은 효능과 판정에만 쓴다) */
 input { accent-color: var(--ink); }
+/* display를 준 요소도 hidden 속성이면 숨긴다 */
+[hidden] { display: none !important; }
 /* 숫자는 자릿수가 맞게 고정폭 */
 .num { font-variant-numeric: tabular-nums; text-align: right; }
 
@@ -122,3 +124,10 @@ a.back { color: var(--ink); font-size: 14px; }
   border: 1px solid var(--ink); border-radius: 4px; }
 .form details summary { cursor: pointer; font-size: 14px; }
 .conc-row { display: grid; grid-template-columns: 1fr 64px auto; gap: 6px; margin: 8px 0; }
+.form .hint { margin: -8px 0 0; }
+.form .inline { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.form input.short { width: 64px !important; }
+/* 제품 상세 버튼: 저장은 한 줄 전체, 고치기·내리기는 그 아래 작게 */
+.sheet .actions { flex-wrap: wrap; }
+.sheet .actions #sheet-save { order: -1; flex: 1 1 100%; }
+.sheet .actions button { white-space: nowrap; }

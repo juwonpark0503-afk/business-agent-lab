@@ -80,22 +80,27 @@ function openSheet(p) {
     <dl class="facts">
       ${row("카테고리", esc(p.category + (p.container ? " · " + p.container : "")))}
       ${row("쓰는 시기", esc(p.season_label))}
-      ${row("가격", won(p.price))}
+      ${row("산 가격", won(p.price))}
       ${row("용량", esc(p.volume ?? ""))}
-      ${row("개봉일", esc(p.opened_on ?? ""))}
-      ${row("사용 기한", p.expires_on ? `${esc(p.expires_on)} (${p.days_left < 0 ? "지남" : p.days_left + "일 남음"})` : "")}
+      ${row("개봉일", p.opened_on ? esc(p.opened_on) : "안 뜯음")}
+      ${row("사용 기한", esc(p.expires_on ?? ""))}
+      ${row("개봉 후", p.after_open ? `${p.pao_months}개월 → ${esc(p.after_open)}` : (p.pao_months ? `${p.pao_months}개월` : ""))}
+      ${row("이 날까지", p.use_by ? `<strong>${esc(p.use_by)}</strong> (${p.days_left < 0 ? "지남" : p.days_left + "일 남음"})` : "")}
     </dl>
+    ${p.use_by ? "" : '<p class="muted small">사용 기한이나 개봉일을 넣으면 언제까지 써야 하는지 알려드려요.</p>'}
     <label class="remaining">남은 양 <strong id="sheet-pct">${p.remaining}%</strong>
-      <span class="muted small">${p.remaining_estimated ? "(개봉일과 사용 기한으로 추정한 값이에요)" : ""}</span>
+      <span class="muted small">${p.remaining_estimated ? "(개봉일과 기한으로 추정한 값이에요)" : ""}</span>
       <input type="range" id="sheet-range" min="0" max="100" step="5" value="${p.remaining}">
     </label>
     <div class="actions">
       <button class="small" id="sheet-delete">선반에서 내리기</button>
+      <button class="small" id="sheet-edit">정보 고치기</button>
       <button id="sheet-save">남은 양 저장하기</button>
     </div>`;
   $("sheet").hidden = $("sheet-back").hidden = false;
   $("sheet-range").addEventListener("input", (e) => ($("sheet-pct").textContent = e.target.value + "%"));
   $("sheet-close").addEventListener("click", closeSheet);
+  $("sheet-edit").addEventListener("click", () => { closeSheet(); openEdit(p.id); });
   $("sheet-save").addEventListener("click", async () => {
     const res = await fetch(`/api/products/${p.id}/remaining`, {
       method: "PATCH", headers: { "Content-Type": "application/json" },
@@ -120,12 +125,17 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet
 
 // ---- 제품 올리기 ----
 const form = $("add-form");
-let remainingTouched = false; // 남은 양을 직접 움직였는지. 안 움직이면 추정에 맡긴다.
+let remainingTouched = false; // 남은 양을 직접 움직였는지. 안 움직이면 추정(올릴 때)이나 원래 값(고칠 때)을 쓴다.
+let editingId = null;         // 고치는 중인 제품 id. null이면 새로 올리기
 
 function openAdd() {
   form.reset();
+  editingId = null;
   remainingTouched = false;
-  $("f-remaining-text").textContent = "정하지 않으면 개봉일과 사용 기한으로 추정해요";
+  $("add-title").textContent = "제품 올리기";
+  $("add-submit").textContent = "선반에 올리기";
+  $("f-remaining-text").textContent = "정하지 않으면 개봉일과 기한으로 추정해요";
+  updateUseBy();
   $("f-preview").textContent = "";
   $("f-conc").innerHTML = "";
   $("f-container-wrap").hidden = true;
@@ -134,6 +144,32 @@ function openAdd() {
   showMsg("");
   window.scrollTo(0, 0);
 }
+// 정보 고치기: 올리기 화면을 원래 값으로 채워서 연다
+async function openEdit(id) {
+  const p = await (await fetch(`/api/products/${id}`)).json();
+  openAdd();
+  editingId = id;
+  $("add-title").textContent = "정보 고치기";
+  $("add-submit").textContent = "고친 내용 저장하기";
+  for (const k of ["category", "name", "brand", "volume", "opened_on", "expires_on", "raw_ingredients"]) form.elements[k].value = p[k] ?? "";
+  form.elements.price.value = p.price ?? "";
+  form.elements.pao_months.value = p.pao_months ?? "";
+  if (p.container) form.elements.container.value = p.container;
+  $("f-container-wrap").hidden = p.category !== "크림";
+  form.querySelector(`input[name="season_use"][value="${p.season_use}"]`).checked = true;
+  if (p.remaining_pct != null) { form.elements.remaining.value = p.remaining_pct; $("f-remaining-text").textContent = p.remaining_pct + "%"; }
+  else $("f-remaining-text").textContent = "지금은 개봉일과 기한으로 추정하고 있어요. 움직이면 그 값으로 정해요";
+  for (const c of p.concentrations) {
+    $("f-conc-add").click();
+    const row = $("f-conc").lastElementChild;
+    row.querySelector(".conc-name").value = c.ingredient;
+    row.querySelector(".conc-pct").value = c.percent;
+  }
+  if (p.concentrations.length) form.querySelector("details").open = true;
+  updateUseBy();
+  previewIngredients(false); // 추천 표시만 붙이고, 이미 고른 쓰는 시기는 바꾸지 않는다
+}
+
 $("first-product").addEventListener("click", openAdd);
 $("add-product").addEventListener("click", openAdd);
 $("add-cancel").addEventListener("click", () => { showView("shelf"); showMsg(""); });
@@ -152,7 +188,7 @@ $("f-ingredients").addEventListener("input", () => {
   clearTimeout(previewTimer);
   previewTimer = setTimeout(previewIngredients, 500);
 });
-async function previewIngredients() {
+async function previewIngredients(pickSeason = true) {
   const text = $("f-ingredients").value;
   if (!text.trim()) { $("f-preview").textContent = ""; return; }
   const res = await fetch("/api/products/preview", {
@@ -166,7 +202,7 @@ async function previewIngredients() {
   // 추천한 쓰는 시기를 골라 두고 "추천" 표시를 붙인다. 사용자가 바꿀 수 있다.
   document.querySelectorAll('input[name="season_use"]').forEach((r) => {
     r.nextElementSibling.dataset.rec = r.value === data.season ? "추천" : "";
-    if (r.value === data.season) r.checked = true;
+    if (pickSeason && r.value === data.season) r.checked = true;
   });
   $("f-known").innerHTML = data.known_names.map((n) => `<option value="${esc(n)}">`).join("");
 }
@@ -196,18 +232,42 @@ form.addEventListener("submit", async (e) => {
     name: f.get("name"), brand: f.get("brand"), volume: f.get("volume"),
     price: price ? Number(price) : null,
     opened_on: f.get("opened_on") || null, expires_on: f.get("expires_on") || null,
+    pao_months: f.get("pao_months") ? Number(f.get("pao_months")) : null,
     remaining_pct: remainingTouched ? Number(f.get("remaining")) : null,
     season_use: f.get("season_use"),
     raw_ingredients: f.get("raw_ingredients"),
     concentrations,
   };
-  const res = await fetch(`/api/profiles/${currentId}/products`, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  if (body.pao_months !== null && !Number.isInteger(body.pao_months)) {
+    formError("개봉 후 사용기간은 개월 수를 숫자로 적어 주세요. 예: 12"); return;
+  }
+  const res = await fetch(editingId ? `/api/products/${editingId}` : `/api/profiles/${currentId}/products`, {
+    method: editingId ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
   });
   const data = await res.json();
   if (!res.ok) { formError(typeof data.detail === "string" ? data.detail : "입력한 값을 다시 확인해 주세요."); return; }
   showView("shelf");
   document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("active", b.dataset.view === "shelf"));
-  showMsg(`"${body.name}"을 선반에 올렸어요.`);
+  showMsg(editingId ? `"${body.name}"의 정보를 고쳤어요.` : `"${body.name}"을 선반에 올렸어요.`);
   loadShelf();
 });
+
+// 개봉일·사용 기한·개봉 후 사용기간을 넣으면 "이 날까지 쓰세요"를 바로 보여준다(서버의 deadlines()와 같은 규칙)
+function addMonths(iso, months) {
+  const [y, m, d] = iso.split("-").map(Number);
+  const last = new Date(y, m - 1 + months + 1, 0).getDate(); // 그 달의 마지막 날
+  const t = new Date(y, m - 1 + months, Math.min(d, last));
+  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+}
+function updateUseBy() {
+  const opened = $("f-opened").value, expires = $("f-expires").value, pao = parseInt($("f-pao").value, 10);
+  const afterOpen = opened && pao > 0 ? addMonths(opened, pao) : null;
+  const dates = [expires, afterOpen].filter(Boolean).sort();
+  if (!dates.length) {
+    $("f-useby").textContent = opened ? "" : "아직 안 뜯었다면 사용 기한만 넣어 두세요.";
+    return;
+  }
+  const why = dates[0] === afterOpen ? `개봉 후 ${pao}개월` : "용기에 적힌 사용 기한";
+  $("f-useby").innerHTML = `이 날까지 쓰세요: <strong>${dates[0]}</strong> <span class="muted">(${why})</span>`;
+}
+for (const id of ["f-opened", "f-expires", "f-pao"]) $(id).addEventListener("input", updateUseBy);

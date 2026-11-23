@@ -58,3 +58,37 @@ def test_잘못된_입력은_고칠_방법을_알려준다(tmp_path, monkeypatch
         # 세럼에는 용기 선택이 없으므로 무시된다
         c.post(f"/api/profiles/{pid}/products", json={**base, "container": "튜브"})
         assert c.get(f"/api/profiles/{pid}/products").json()[0]["container"] is None
+
+
+def test_기한_계산():
+    from app.routes.products import add_months, deadlines
+    assert add_months(date(2026, 1, 31), 1) == date(2026, 2, 28)  # 2월에는 31일이 없다
+    assert add_months(date(2026, 11, 23), 12) == date(2027, 11, 23)
+    # 개봉 후 12개월이 용기 표기 기한보다 이르면 그 날까지
+    d = deadlines("2026-11-01", "2028-01-01", 12)
+    assert d["after_open"] == date(2027, 11, 1) and d["use_by"] == date(2027, 11, 1)
+    # 미개봉이면 용기 표기 기한만
+    assert deadlines(None, "2027-05-01", 12)["use_by"] == date(2027, 5, 1)
+    assert deadlines(None, None, 12)["use_by"] is None
+
+
+def test_정보_고치기(tmp_path, monkeypatch):
+    with client(tmp_path, monkeypatch) as c:
+        pid = c.post("/api/profiles", json={"name": "나"}).json()["id"]
+        body = {"category": "세럼", "name": "세럼", "raw_ingredients": SERUM, "remaining_pct": 40}
+        prod = c.post(f"/api/profiles/{pid}/products", json=body).json()["id"]
+        # 가격·개봉일·개봉 후 기간을 나중에 넣는다. 남은 양을 안 보내면 원래 값(40)이 남는다.
+        opened = (date.today() - timedelta(days=10)).isoformat()
+        r = c.put(f"/api/products/{prod}", json={**body, "remaining_pct": None, "price": 25000,
+                                                  "opened_on": opened, "pao_months": 6})
+        assert r.status_code == 200, r.text
+        got = c.get(f"/api/products/{prod}").json()
+        # 받은 값을 그대로 다시 보내도(브랜드 등이 비어 null이어도) 저장된다
+        assert c.put(f"/api/products/{prod}", json={**got, "remaining_pct": None}).status_code == 200
+        assert got["price"] == 25000 and got["pao_months"] == 6 and got["remaining_pct"] == 40
+        [p] = c.get(f"/api/profiles/{pid}/products").json()
+        assert p["use_by"] == p["after_open"] and p["remaining"] == 40
+        # 개봉일이 미래면 고칠 방법을 알려준다
+        future = (date.today() + timedelta(days=3)).isoformat()
+        r = c.put(f"/api/products/{prod}", json={**body, "opened_on": future})
+        assert r.status_code == 400 and "비워" in r.json()["detail"]

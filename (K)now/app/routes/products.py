@@ -1,4 +1,4 @@
-"""제품 API: 전성분 미리 읽기, 선반에 올리기, 선반 보기, 남은 양 조절, 선반에서 내리기."""
+"""제품 API: 전성분 미리 읽기, 선반에 올리기, 정보 고치기, 선반 보기, 남은 양 조절, 선반에서 내리기."""
 from datetime import date
 
 from fastapi import APIRouter, HTTPException
@@ -58,12 +58,13 @@ class Concentration(BaseModel):
 class NewProduct(BaseModel):
     category: str
     name: str
-    brand: str = ""
-    price: int | None = None
-    volume: str = ""
-    opened_on: str | None = None
-    expires_on: str | None = None
-    remaining_pct: int | None = None
+    brand: str | None = ""
+    price: int | None = None          # 내가 산 가격
+    volume: str | None = ""
+    opened_on: str | None = None      # 비워 두면 미개봉
+    expires_on: str | None = None     # 용기에 적힌 사용 기한(안 뜯어도 넣을 수 있음)
+    pao_months: int | None = None     # 개봉 후 사용기간(개월). 용기의 열린 뚜껑 그림 옆 "12M"
+    remaining_pct: int | None = None  # 고칠 때 None이면 원래 값을 그대로 둔다
     season_use: str = "all"
     container: str | None = None
     raw_ingredients: str
@@ -79,8 +80,29 @@ def _check_date(value: str | None, label: str) -> str | None:
         raise HTTPException(400, f"{label}을 읽지 못했어요. 날짜를 달력에서 골라 주세요.")
 
 
-@router.post("/profiles/{profile_id}/products")
-def create_product(profile_id: int, body: NewProduct):
+def add_months(d: date, months: int) -> date:
+    """날짜에 개월 수를 더한다. 그 달에 없는 날(예: 2월 30일)은 그 달 마지막 날로."""
+    y, m = divmod(d.month - 1 + months, 12)
+    year, month = d.year + y, m + 1
+    for day in (d.day, 30, 29, 28):
+        try:
+            return date(year, month, day)
+        except ValueError:
+            continue
+
+
+def deadlines(opened_on, expires_on, pao_months) -> dict:
+    """사용 기한(용기 표기)과 개봉 후 기한 중 더 이른 날을 '이 날까지 쓰세요'로 정한다."""
+    after_open = (add_months(date.fromisoformat(opened_on), pao_months)
+                  if opened_on and pao_months else None)
+    printed = date.fromisoformat(expires_on) if expires_on else None
+    candidates = [d for d in (printed, after_open) if d]
+    use_by = min(candidates) if candidates else None
+    return {"after_open": after_open, "use_by": use_by}
+
+
+def _save(conn, profile_id: int, body: NewProduct, product_id: int | None = None) -> int:
+    """제품을 새로 올리거나(product_id 없음) 고친다. 전성분은 매번 다시 읽어 성분 표를 새로 만든다."""
     name = body.name.strip()
     if not name:
         raise HTTPException(400, "제품명을 입력해 주세요.")
@@ -88,50 +110,103 @@ def create_product(profile_id: int, body: NewProduct):
         raise HTTPException(400, "쓰는 시기를 골라 주세요.")
     if body.remaining_pct is not None and not 0 <= body.remaining_pct <= 100:
         raise HTTPException(400, "남은 양은 0에서 100 사이로 정해 주세요.")
+    if body.pao_months is not None and not 1 <= body.pao_months <= 60:
+        raise HTTPException(400, "개봉 후 사용기간은 1에서 60개월 사이로 적어 주세요. 용기의 열린 뚜껑 그림 옆 숫자예요.")
+    if body.price is not None and body.price < 0:
+        raise HTTPException(400, "산 가격은 0원 이상으로 적어 주세요.")
     container = body.container if body.container in CONTAINERS.get(body.category, []) else None
     opened = _check_date(body.opened_on, "개봉일")
     expires = _check_date(body.expires_on, "사용 기한")
+    if opened and date.fromisoformat(opened) > date.today():
+        raise HTTPException(400, "개봉일이 오늘보다 뒤예요. 아직 안 뜯었다면 개봉일을 비워 두세요.")
+
+    cat = conn.execute("SELECT id FROM category WHERE name = ?", (body.category,)).fetchone()
+    if not cat:
+        raise HTTPException(400, "카테고리를 골라 주세요.")
+    lookup, preservatives = load_lookup(conn)
+    items = analyze(body.raw_ingredients, lookup, preservatives)
+    if not items:
+        raise HTTPException(400, "전성분을 읽지 못했어요. 쉼표로 구분된 성분 목록을 붙여넣어 주세요.")
+    conc_ids = []
+    for c in body.concentrations:  # 핵심 성분 농도(아는 경우만): 이 제품 전성분에 있는 성분만
+        ing = find(lookup, c.ingredient)
+        if ing is None or ing not in {it["ingredient_id"] for it in items}:
+            raise HTTPException(400, f"'{c.ingredient}'을 전성분에서 찾지 못했어요. 전성분에 적힌 이름으로 골라 주세요.")
+        conc_ids.append((ing, c.percent))
+
+    fields = {"category_id": cat["id"], "name": name, "brand": (body.brand or "").strip() or None, "price": body.price,
+              "volume": (body.volume or "").strip() or None, "opened_on": opened, "expires_on": expires,
+              "pao_months": body.pao_months, "season_use": body.season_use,
+              "raw_ingredients": body.raw_ingredients, "container": container}
+    if body.remaining_pct is not None:
+        fields["remaining_pct"] = body.remaining_pct
+        fields["remaining_set_on"] = date.today().isoformat()
+
+    if product_id is None:
+        fields["profile_id"] = profile_id
+        product_id = conn.execute(
+            f"INSERT INTO product ({', '.join(fields)}) VALUES ({', '.join('?' * len(fields))})",
+            list(fields.values())).lastrowid
+    else:
+        conn.execute(f"UPDATE product SET {', '.join(k + ' = ?' for k in fields)} WHERE id = ?",
+                     [*fields.values(), product_id])
+        conn.execute("DELETE FROM product_ingredient WHERE product_id = ?", (product_id,))
+        conn.execute("DELETE FROM product_concentration WHERE product_id = ?", (product_id,))
+    conn.executemany(
+        "INSERT INTO product_ingredient (product_id, position, raw_name, ingredient_id, below_1pct) VALUES (?,?,?,?,?)",
+        [(product_id, it["position"], it["raw_name"], it["ingredient_id"], int(it["below_1pct"])) for it in items])
+    conn.executemany("INSERT INTO product_concentration (product_id, ingredient_id, percent) VALUES (?,?,?)",
+                     [(product_id, ing, pct) for ing, pct in conc_ids])
+    return product_id
+
+
+@router.post("/profiles/{profile_id}/products")
+def create_product(profile_id: int, body: NewProduct):
     with connect() as conn:
         if not conn.execute("SELECT 1 FROM profile WHERE id = ?", (profile_id,)).fetchone():
             raise HTTPException(404, "프로필을 찾지 못했어요.")
-        cat = conn.execute("SELECT id FROM category WHERE name = ?", (body.category,)).fetchone()
-        if not cat:
-            raise HTTPException(400, "카테고리를 골라 주세요.")
-        lookup, preservatives = load_lookup(conn)
-        items = analyze(body.raw_ingredients, lookup, preservatives)
-        if not items:
-            raise HTTPException(400, "전성분을 읽지 못했어요. 쉼표로 구분된 성분 목록을 붙여넣어 주세요.")
-        pid = conn.execute(
-            "INSERT INTO product (profile_id, category_id, name, brand, price, volume, opened_on, expires_on,"
-            " season_use, raw_ingredients, remaining_pct, remaining_set_on, container)"
-            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
-            (profile_id, cat["id"], name, body.brand.strip() or None, body.price, body.volume.strip() or None,
-             opened, expires, body.season_use, body.raw_ingredients,
-             body.remaining_pct, date.today().isoformat() if body.remaining_pct is not None else None, container),
-        ).lastrowid
-        conn.executemany(
-            "INSERT INTO product_ingredient (product_id, position, raw_name, ingredient_id, below_1pct) VALUES (?,?,?,?,?)",
-            [(pid, it["position"], it["raw_name"], it["ingredient_id"], int(it["below_1pct"])) for it in items])
-        # 핵심 성분 농도(아는 경우만): 이 제품 전성분에 있는 성분만 저장한다
-        for c in body.concentrations:
-            ing = find(lookup, c.ingredient)
-            if ing is None or ing not in {it["ingredient_id"] for it in items}:
-                raise HTTPException(400, f"'{c.ingredient}'을 전성분에서 찾지 못했어요. 전성분에 적힌 이름으로 골라 주세요.")
-            conn.execute("INSERT INTO product_concentration (product_id, ingredient_id, percent) VALUES (?,?,?)",
-                         (pid, ing, c.percent))
+        pid = _save(conn, profile_id, body)
         conn.commit()
     return {"id": pid}
 
 
-def estimate_remaining(row, today: date) -> tuple[int, bool]:
+@router.put("/products/{product_id}")
+def update_product(product_id: int, body: NewProduct):
+    """제품 상세의 '정보 고치기'."""
+    with connect() as conn:
+        row = conn.execute("SELECT profile_id FROM product WHERE id = ?", (product_id,)).fetchone()
+        if not row:
+            raise HTTPException(404, "제품을 찾지 못했어요.")
+        _save(conn, row["profile_id"], body, product_id)
+        conn.commit()
+    return {"id": product_id}
+
+
+@router.get("/products/{product_id}")
+def get_product(product_id: int):
+    """고치기 화면에 채워 넣을 원래 값."""
+    with connect() as conn:
+        r = conn.execute("SELECT p.*, c.name AS category FROM product p JOIN category c ON c.id = p.category_id"
+                         " WHERE p.id = ?", (product_id,)).fetchone()
+        if not r:
+            raise HTTPException(404, "제품을 찾지 못했어요.")
+        conc = [{"ingredient": x["name_ko"], "percent": x["percent"]} for x in conn.execute(
+            "SELECT i.name_ko, pc.percent FROM product_concentration pc JOIN ingredient i ON i.id = pc.ingredient_id"
+            " WHERE pc.product_id = ?", (product_id,))]
+    keys = ["id", "category", "name", "brand", "price", "volume", "opened_on", "expires_on", "pao_months",
+            "remaining_pct", "season_use", "container", "raw_ingredients"]
+    return {**{k: r[k] for k in keys}, "concentrations": conc}
+
+
+def estimate_remaining(row, today: date, use_by: date | None) -> tuple[int, bool]:
     """남은 양(%)과 추정 여부. 직접 조절한 값이 있으면 그 값,
-    없으면 개봉일~사용 기한 사이에서 지난 날만큼 줄었다고 추정한다. 둘 다 모르면 가득(100)."""
+    없으면 개봉일부터 '이 날까지 쓰세요'까지 지난 날만큼 줄었다고 추정한다. 미개봉이거나 모르면 가득(100)."""
     if row["remaining_pct"] is not None:
         return row["remaining_pct"], False
-    if row["opened_on"] and row["expires_on"]:
-        start, end = date.fromisoformat(row["opened_on"]), date.fromisoformat(row["expires_on"])
-        if end > start:
-            used = (today - start).days / (end - start).days
+    if row["opened_on"] and use_by:
+        start = date.fromisoformat(row["opened_on"])
+        if use_by > start:
+            used = (today - start).days / (use_by - start).days
             return max(0, min(100, round(100 * (1 - used)))), True
     return 100, True
 
@@ -151,12 +226,15 @@ def list_products(profile_id: int):
                 "SELECT position, ingredient_id, below_1pct FROM product_ingredient WHERE product_id = ? ORDER BY position",
                 (r["id"],))]
             profile = effect_profile(items, tags)
-            remaining, estimated = estimate_remaining(r, today)
-            days_left = (date.fromisoformat(r["expires_on"]) - today).days if r["expires_on"] else None
+            dl = deadlines(r["opened_on"], r["expires_on"], r["pao_months"])
+            remaining, estimated = estimate_remaining(r, today, dl["use_by"])
+            days_left = (dl["use_by"] - today).days if dl["use_by"] else None
             result.append({
                 "id": r["id"], "name": r["name"], "brand": r["brand"], "category": r["category"],
                 "container": r["container"], "price": r["price"], "volume": r["volume"],
-                "opened_on": r["opened_on"], "expires_on": r["expires_on"],
+                "opened_on": r["opened_on"], "expires_on": r["expires_on"], "pao_months": r["pao_months"],
+                "after_open": dl["after_open"].isoformat() if dl["after_open"] else None,
+                "use_by": dl["use_by"].isoformat() if dl["use_by"] else None,
                 "season_use": r["season_use"], "season_label": SEASONS[r["season_use"]],
                 "main_effect": main_effect(profile), "effects": _sorted_effects(profile)[:3],
                 "remaining": remaining, "remaining_estimated": estimated,
