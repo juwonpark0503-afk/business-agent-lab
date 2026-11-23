@@ -1,6 +1,6 @@
 // 병 그림(인라인 SVG). 선반 화면과 색 비교 화면이 함께 쓴다.
 // 병 모양은 카테고리로 정한다: 세럼=스포이트 병, 앰플=작은 유리병, 에센스=펌프 병, 크림=낮은 단지.
-// 모든 병은 가로 60, 세로 120 칸 안에 그리고 바닥(y=116)을 맞춘다.
+// 모든 병은 가로 60, 세로 120 좌표로 그리고 바닥(y=116)을 맞춘다. 가장 높은 부품이 y=35쯤이라 화면에는 y=30부터 보여준다.
 
 // body = 액체가 담기는 몸통, parts = 뚜껑·스포이트 등(짙은 색), inner = 유리 안에 비치는 것,
 // top/bottom = 액체가 찰 수 있는 범위, dust = 먼지 선 [x1, x2, y]
@@ -84,5 +84,5 @@ function bottleSVG(category, color, fill = 70, opts = {}) {
     const [x1, x2, y] = s.dust;
     out.push(`<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="#A8A29A" stroke-width="2" stroke-dasharray="2 2"/>`);
   }
-  return `<svg class="bottle" viewBox="0 0 60 120" width="60" height="120" role="img" aria-label="${category}">${out.join("")}</svg>`;
+  return `<svg class="bottle" viewBox="0 30 60 90" width="60" height="90" role="img" aria-label="${category}">${out.join("")}</svg>`;
 }

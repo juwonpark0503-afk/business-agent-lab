@@ -11,7 +11,7 @@ function showMsg(text) { $("msg").textContent = text; }
 document.querySelectorAll(".tabs button").forEach((btn) => {
   btn.addEventListener("click", () => {
     document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("active", b === btn));
-    for (const v of ["shelf", "check", "ledger"]) $("view-" + v).hidden = v !== btn.dataset.view;
+    for (const v of ["shelf", "add", "check", "ledger"]) $("view-" + v).hidden = v !== btn.dataset.view;
     showMsg("");
   });
 });
@@ -29,6 +29,7 @@ function selectProfile(id) {
   localStorage.setItem("profileId", p.id);
   $("profile-toggle").textContent = p.name + "의 선반 ▾";
   $("shelf-title").textContent = p.name + "의 선반";
+  loadShelf(); // static/shelf.js
   $("profile-list").innerHTML = profiles.map((x) =>
     `<button class="menu-item${x.id === p.id ? " current" : ""}" data-id="${x.id}">${x.id === p.id ? "✓ " : ""}${x.name}</button>`
   ).join("");
@@ -61,7 +62,6 @@ async function addProfile() {
   await loadProfiles(data.id);
 }
 $("profile-add").addEventListener("click", addProfile);
-$("first-product").addEventListener("click", () => showMsg("제품 등록 화면은 다음 단계에서 만들어요."));
 
 // 내보내기: 서버가 준 JSON을 파일로 내려받는다.
 $("export").addEventListener("click", async () => {

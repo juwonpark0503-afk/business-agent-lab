@@ -1,0 +1,213 @@
+// 선반 화면과 제품 올리기. app.js의 $, showMsg, currentId를 함께 쓴다.
+// 병 그림은 bottles.js(bottleSVG, shapeKey, effectColor).
+
+const CATEGORY_ORDER = ["세럼", "앰플", "에센스", "크림"];
+let shelfProducts = [];
+let groupBy = "category"; // 선반의 단: "category"(카테고리별) 또는 "effect"(효능별)
+
+const won = (n) => (n == null ? "" : n.toLocaleString("ko-KR") + "원");
+const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+// 오류 문장은 화면 아래(#msg)에 나오므로, 입력 화면에서는 보이게 스크롤한다
+function formError(text) { showMsg(text); $("msg").scrollIntoView({ block: "center" }); }
+
+function showView(name) {
+  for (const v of ["shelf", "add", "check", "ledger"]) $("view-" + v).hidden = v !== name;
+}
+
+// ---- 선반 ----
+async function loadShelf() {
+  if (!currentId) return;
+  shelfProducts = await (await fetch(`/api/profiles/${currentId}/products`)).json();
+  renderShelf();
+}
+
+function renderShelf() {
+  const empty = shelfProducts.length === 0;
+  $("shelf-empty").hidden = !empty;
+  $("add-product").hidden = empty;
+  document.querySelector(".seg").hidden = empty;
+  if (empty) { $("shelf").innerHTML = ""; return; }
+
+  // 단 나누기: 카테고리별이면 카테고리 순서, 효능별이면 효능 순서(효능을 모르면 맨 뒤)
+  const groups = new Map();
+  const order = groupBy === "category" ? CATEGORY_ORDER : [...Object.keys(EFFECT_VARS), null];
+  for (const key of order) groups.set(key, []);
+  for (const p of shelfProducts) {
+    const key = groupBy === "category" ? p.category : p.main_effect;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(p);
+  }
+  $("shelf").innerHTML = [...groups].filter(([, list]) => list.length).map(([key, list]) => `
+    <div class="shelf-label">${esc(key ?? "효능 모름")}</div>
+    <div class="shelf-row">${list.map(bottleButton).join("")}</div>
+    <div class="shelf-line"></div>`).join("");
+}
+
+function bottleButton(p) {
+  const svg = bottleSVG(shapeKey(p.category, p.container), effectColor(p.main_effect), p.remaining);
+  // 사용 기한이 3개월 이내면 병 아래에 남은 날짜를 적는다
+  const soon = p.expiry_soon ? `<span class="soon">${p.days_left < 0 ? "기한 지남" : p.days_left + "일 남음"}</span>` : "";
+  return `<button class="bottle-btn" data-id="${p.id}" aria-label="${esc(p.name)}, ${esc(p.main_effect ?? "효능 모름")}">
+    ${svg}<span class="bottle-text"><span class="bottle-name">${esc(p.name)}</span>${soon}</span></button>`;
+}
+
+$("shelf").addEventListener("click", (e) => {
+  const btn = e.target.closest(".bottle-btn");
+  if (btn) openSheet(shelfProducts.find((p) => String(p.id) === btn.dataset.id));
+});
+document.querySelector(".seg").addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-group]");
+  if (!btn) return;
+  groupBy = btn.dataset.group;
+  document.querySelectorAll(".seg button").forEach((b) => b.classList.toggle("on", b === btn));
+  renderShelf();
+});
+
+// ---- 제품 상세(아래에서 올라오는 판) ----
+function openSheet(p) {
+  const others = p.effects.slice(1).map((e) => e.name);
+  const row = (label, value) => (value ? `<dt>${label}</dt><dd>${value}</dd>` : "");
+  $("sheet").innerHTML = `
+    <div class="sheet-head">
+      <div><h3 id="sheet-name">${esc(p.name)}</h3><p class="muted small">${esc(p.brand ?? "")}</p></div>
+      <button class="small" id="sheet-close">닫기</button>
+    </div>
+    <p class="effect-line">
+      <span class="swatch" style="background:${effectColor(p.main_effect)}"></span>
+      주력 효능 <strong>${esc(p.main_effect ?? "모름")}</strong>${others.length ? ` · 함께: ${others.map(esc).join(", ")}` : ""}
+    </p>
+    <dl class="facts">
+      ${row("카테고리", esc(p.category + (p.container ? " · " + p.container : "")))}
+      ${row("쓰는 시기", esc(p.season_label))}
+      ${row("가격", won(p.price))}
+      ${row("용량", esc(p.volume ?? ""))}
+      ${row("개봉일", esc(p.opened_on ?? ""))}
+      ${row("사용 기한", p.expires_on ? `${esc(p.expires_on)} (${p.days_left < 0 ? "지남" : p.days_left + "일 남음"})` : "")}
+    </dl>
+    <label class="remaining">남은 양 <strong id="sheet-pct">${p.remaining}%</strong>
+      <span class="muted small">${p.remaining_estimated ? "(개봉일과 사용 기한으로 추정한 값이에요)" : ""}</span>
+      <input type="range" id="sheet-range" min="0" max="100" step="5" value="${p.remaining}">
+    </label>
+    <div class="actions">
+      <button class="small" id="sheet-delete">선반에서 내리기</button>
+      <button id="sheet-save">남은 양 저장하기</button>
+    </div>`;
+  $("sheet").hidden = $("sheet-back").hidden = false;
+  $("sheet-range").addEventListener("input", (e) => ($("sheet-pct").textContent = e.target.value + "%"));
+  $("sheet-close").addEventListener("click", closeSheet);
+  $("sheet-save").addEventListener("click", async () => {
+    const res = await fetch(`/api/products/${p.id}/remaining`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pct: Number($("sheet-range").value) }),
+    });
+    if (!res.ok) { showMsg((await res.json()).detail); return; }
+    closeSheet();
+    showMsg(`"${p.name}"의 남은 양을 저장했어요.`);
+    loadShelf();
+  });
+  $("sheet-delete").addEventListener("click", async () => {
+    if (!confirm(`"${p.name}"을 선반에서 내릴까요? 다 쓴 제품이 아니라 잘못 올린 제품을 지울 때 쓰세요.`)) return;
+    await fetch(`/api/products/${p.id}`, { method: "DELETE" });
+    closeSheet();
+    showMsg(`"${p.name}"을 선반에서 내렸어요.`);
+    loadShelf();
+  });
+}
+function closeSheet() { $("sheet").hidden = $("sheet-back").hidden = true; }
+$("sheet-back").addEventListener("click", closeSheet);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet(); });
+
+// ---- 제품 올리기 ----
+const form = $("add-form");
+let remainingTouched = false; // 남은 양을 직접 움직였는지. 안 움직이면 추정에 맡긴다.
+
+function openAdd() {
+  form.reset();
+  remainingTouched = false;
+  $("f-remaining-text").textContent = "정하지 않으면 개봉일과 사용 기한으로 추정해요";
+  $("f-preview").textContent = "";
+  $("f-conc").innerHTML = "";
+  $("f-container-wrap").hidden = true;
+  document.querySelectorAll('input[name="season_use"] + span').forEach((s) => (s.dataset.rec = ""));
+  showView("add");
+  showMsg("");
+  window.scrollTo(0, 0);
+}
+$("first-product").addEventListener("click", openAdd);
+$("add-product").addEventListener("click", openAdd);
+$("add-cancel").addEventListener("click", () => { showView("shelf"); showMsg(""); });
+
+// 크림만 용기 모양(단지/튜브)을 고른다
+$("f-category").addEventListener("change", (e) => ($("f-container-wrap").hidden = e.target.value !== "크림"));
+
+$("f-remaining").addEventListener("input", (e) => {
+  remainingTouched = true;
+  $("f-remaining-text").textContent = e.target.value + "%";
+});
+
+// 전성분을 붙여넣으면 잠시 뒤 읽어서 주력 효능과 쓰는 시기 추천을 보여준다
+let previewTimer;
+$("f-ingredients").addEventListener("input", () => {
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(previewIngredients, 500);
+});
+async function previewIngredients() {
+  const text = $("f-ingredients").value;
+  if (!text.trim()) { $("f-preview").textContent = ""; return; }
+  const res = await fetch("/api/products/preview", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }),
+  });
+  const data = await res.json();
+  if (!res.ok) { $("f-preview").textContent = data.detail; return; }
+  $("f-preview").textContent = `성분 ${data.count}개를 읽었어요` +
+    (data.unknown ? ` (사전에 없는 성분 ${data.unknown}개)` : "") +
+    ` · 주력 효능: ${data.main_effect ?? "모름"}`;
+  // 추천한 쓰는 시기를 골라 두고 "추천" 표시를 붙인다. 사용자가 바꿀 수 있다.
+  document.querySelectorAll('input[name="season_use"]').forEach((r) => {
+    r.nextElementSibling.dataset.rec = r.value === data.season ? "추천" : "";
+    if (r.value === data.season) r.checked = true;
+  });
+  $("f-known").innerHTML = data.known_names.map((n) => `<option value="${esc(n)}">`).join("");
+}
+
+$("f-conc-add").addEventListener("click", () => {
+  const row = document.createElement("div");
+  row.className = "conc-row";
+  row.innerHTML = `<input class="conc-name" list="f-known" placeholder="성분 이름" autocomplete="off">
+    <input class="conc-pct" inputmode="decimal" placeholder="%"> <button type="button" class="small conc-del">빼기</button>`;
+  row.querySelector(".conc-del").addEventListener("click", () => row.remove());
+  $("f-conc").appendChild(row);
+});
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = new FormData(form);
+  const price = String(f.get("price")).replace(/[^\d]/g, "");
+  const concentrations = [...document.querySelectorAll(".conc-row")]
+    .map((r) => ({ ingredient: r.querySelector(".conc-name").value.trim(), percent: parseFloat(r.querySelector(".conc-pct").value) }))
+    .filter((c) => c.ingredient);
+  if (concentrations.some((c) => Number.isNaN(c.percent))) {
+    formError("핵심 성분 농도는 숫자로 적어 주세요. 예: 5"); return;
+  }
+  const body = {
+    category: f.get("category"),
+    container: f.get("category") === "크림" ? f.get("container") : null,
+    name: f.get("name"), brand: f.get("brand"), volume: f.get("volume"),
+    price: price ? Number(price) : null,
+    opened_on: f.get("opened_on") || null, expires_on: f.get("expires_on") || null,
+    remaining_pct: remainingTouched ? Number(f.get("remaining")) : null,
+    season_use: f.get("season_use"),
+    raw_ingredients: f.get("raw_ingredients"),
+    concentrations,
+  };
+  const res = await fetch(`/api/profiles/${currentId}/products`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  const data = await res.json();
+  if (!res.ok) { formError(typeof data.detail === "string" ? data.detail : "입력한 값을 다시 확인해 주세요."); return; }
+  showView("shelf");
+  document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("active", b.dataset.view === "shelf"));
+  showMsg(`"${body.name}"을 선반에 올렸어요.`);
+  loadShelf();
+});

@@ -193,3 +193,12 @@ def load_lookup(conn: sqlite3.Connection) -> tuple[dict[str, int], set[int]]:
         names[r["ingredient_id"]].append(r["alias"])
     preservatives = {r["id"] for r in conn.execute("SELECT id FROM ingredient WHERE is_preservative = 1")}
     return build_lookup(list(names.items())), preservatives
+
+
+def load_tags(conn: sqlite3.Connection) -> dict[int, dict[str, list[str]]]:
+    """성분 id -> {"효능": [...], "특성": [...]} 표(app/core/overlap.py에 넘길 재료)."""
+    tags: dict[int, dict[str, list[str]]] = {}
+    for r in conn.execute("SELECT it.ingredient_id, t.name, t.kind FROM ingredient_tag it"
+                          " JOIN tag t ON t.id = it.tag_id ORDER BY t.id"):
+        tags.setdefault(r["ingredient_id"], {"효능": [], "특성": []})[r["kind"]].append(r["name"])
+    return tags

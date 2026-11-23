@@ -23,6 +23,8 @@
 }
 body { margin: 0; padding: 16px; background: var(--bg); color: var(--ink); font-family: var(--font); }
 button, input, textarea, select { font-family: inherit; }
+/* 슬라이더·라디오도 먹색으로(색은 효능과 판정에만 쓴다) */
+input { accent-color: var(--ink); }
 /* 숫자는 자릿수가 맞게 고정폭 */
 .num { font-variant-numeric: tabular-nums; text-align: right; }
 
@@ -70,3 +72,53 @@ a.back { color: var(--ink); font-size: 14px; }
 .menu-item { display: block; width: 100%; text-align: left; background: transparent; color: var(--ink); font-weight: 400;
              padding: 10px 14px; border-radius: 0; }
 .menu-item.current { font-weight: 700; }
+
+/* 선반 */
+.shelf-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.seg { display: flex; }
+.seg button { border-radius: 0; }
+.seg button:first-child { border-radius: 6px 0 0 6px; }
+.seg button:last-child { border-radius: 0 6px 6px 0; border-left: 0; }
+.seg button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.shelf-label { font-size: 14px; margin-top: 12px; }
+.shelf-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px; min-height: 90px; }
+.shelf-row + .shelf-line { margin-bottom: 8px; }
+.bottle-btn { background: transparent; color: var(--ink); padding: 0; width: 68px; display: flex; flex-direction: column;
+              align-items: center; font-weight: 400; border-radius: 6px; }
+.bottle-btn svg { display: block; }
+.bottle-text { min-height: 2.8em; display: flex; flex-direction: column; align-items: center; } /* 글자 줄 수가 달라도 병 바닥이 맞게 */
+.bottle-name { font-size: 11px; line-height: 1.3; max-width: 66px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.soon { font-size: 11px; font-variant-numeric: tabular-nums; }
+.add { display: block; margin: 8px 0 0 auto; }
+
+/* 제품 상세(아래에서 올라오는 판). 명세: 움직임은 확인하기 화면에서만 쓰므로 바로 나타난다 */
+.sheet-back { position: fixed; inset: 0; background: rgba(30, 35, 48, 0.25); z-index: 20; }
+.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 21; max-width: 560px; margin: 0 auto; max-height: 85vh;
+         overflow-y: auto; background: var(--bg); border-radius: 14px 14px 0 0; padding: 16px 20px 24px; box-sizing: border-box; }
+.sheet-head { display: flex; justify-content: space-between; align-items: flex-start; }
+.sheet-head h3 { margin: 0; }
+.sheet-head p { margin: 4px 0 0; }
+.effect-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.swatch { width: 14px; height: 14px; border-radius: 3px; display: inline-block; }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 12px 0; }
+.facts dt { color: #6b7280; }
+.facts dd { margin: 0; font-variant-numeric: tabular-nums; }
+.remaining { display: block; margin: 12px 0; }
+.remaining input { width: 100%; }
+.actions { display: flex; justify-content: space-between; gap: 8px; margin-top: 16px; }
+
+/* 제품 올리기 */
+.form { display: flex; flex-direction: column; gap: 14px; }
+.form label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.form input:not([type=radio]):not([type=range]), .form textarea, .form select {
+  font: inherit; padding: 10px; border: 1px solid var(--shelf); border-radius: 6px; background: #fff; color: var(--ink);
+  box-sizing: border-box; width: 100%; }
+.form .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.form fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.form legend { font-size: 14px; margin-bottom: 6px; padding: 0; }
+.form label.radio { flex-direction: row; align-items: center; gap: 4px; font-size: 15px; }
+/* 추천한 쓰는 시기 옆에 "추천"을 붙인다 */
+.form label.radio span[data-rec="추천"]::after { content: " 추천"; font-size: 12px; padding: 1px 5px; margin-left: 4px;
+  border: 1px solid var(--ink); border-radius: 4px; }
+.form details summary { cursor: pointer; font-size: 14px; }
+.conc-row { display: grid; grid-template-columns: 1fr 64px auto; gap: 6px; margin: 8px 0; }
