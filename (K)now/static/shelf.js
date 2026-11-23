@@ -79,7 +79,8 @@ function openSheet(p) {
     </p>
     <dl class="facts">
       ${row("카테고리", esc(p.category + (p.container ? " · " + p.container : "")))}
-      ${row("쓰는 시기", esc(p.season_label))}
+      ${row("쓰는 시기", esc([p.skin_label, p.season_label, p.time_label].filter(Boolean).join(" · ")))}
+      ${row("상황", esc(p.situations.join(", ")))}
       ${row("산 가격", won(p.price))}
       ${row("용량", esc(p.volume ?? ""))}
       ${row("개봉일", p.opened_on ? esc(p.opened_on) : "안 뜯음")}
@@ -139,7 +140,7 @@ function openAdd() {
   $("f-preview").textContent = "";
   $("f-conc").innerHTML = "";
   $("f-container-wrap").hidden = true;
-  document.querySelectorAll('input[name="season_use"] + span').forEach((s) => (s.dataset.rec = ""));
+  document.querySelectorAll('.use-group input + span').forEach((s) => (s.dataset.rec = ""));
   showView("add");
   showMsg("");
   window.scrollTo(0, 0);
@@ -156,7 +157,11 @@ async function openEdit(id) {
   form.elements.pao_months.value = p.pao_months ?? "";
   if (p.container) form.elements.container.value = p.container;
   $("f-container-wrap").hidden = p.category !== "크림";
-  form.querySelector(`input[name="season_use"][value="${p.season_use}"]`).checked = true;
+  for (const k of ["skin_use", "season", "time_of_day"]) {
+    const r = form.querySelector(`input[name="${k}"][value="${p[k]}"]`);
+    if (r) r.checked = true;
+  }
+  form.querySelectorAll('input[name="situations"]').forEach((c) => (c.checked = p.situations.includes(c.value)));
   if (p.remaining_pct != null) { form.elements.remaining.value = p.remaining_pct; $("f-remaining-text").textContent = p.remaining_pct + "%"; }
   else $("f-remaining-text").textContent = "지금은 개봉일과 기한으로 추정하고 있어요. 움직이면 그 값으로 정해요";
   for (const c of p.concentrations) {
@@ -199,10 +204,17 @@ async function previewIngredients(pickSeason = true) {
   $("f-preview").textContent = `성분 ${data.count}개를 읽었어요` +
     (data.unknown ? ` (사전에 없는 성분 ${data.unknown}개)` : "") +
     ` · 주력 효능: ${data.main_effect ?? "모름"}`;
-  // 추천한 쓰는 시기를 골라 두고 "추천" 표시를 붙인다. 사용자가 바꿀 수 있다.
-  document.querySelectorAll('input[name="season_use"]').forEach((r) => {
-    r.nextElementSibling.dataset.rec = r.value === data.season ? "추천" : "";
-    if (pickSeason && r.value === data.season) r.checked = true;
+  // 쓰는 시기 네 가지: 추천한 값을 골라 두고 "추천" 표시를 붙인다. 사용자가 바꿀 수 있다.
+  for (const k of ["skin_use", "season", "time_of_day"]) {
+    form.querySelectorAll(`input[name="${k}"]`).forEach((r) => {
+      r.nextElementSibling.dataset.rec = r.value === data.use[k] ? "추천" : "";
+      if (pickSeason && r.value === data.use[k]) r.checked = true;
+    });
+  }
+  form.querySelectorAll('input[name="situations"]').forEach((c) => {
+    const rec = data.use.situations.includes(c.value);
+    c.nextElementSibling.dataset.rec = rec ? "추천" : "";
+    if (pickSeason) c.checked = rec;
   });
   $("f-known").innerHTML = data.known_names.map((n) => `<option value="${esc(n)}">`).join("");
 }
@@ -234,7 +246,8 @@ form.addEventListener("submit", async (e) => {
     opened_on: f.get("opened_on") || null, expires_on: f.get("expires_on") || null,
     pao_months: f.get("pao_months") ? Number(f.get("pao_months")) : null,
     remaining_pct: remainingTouched ? Number(f.get("remaining")) : null,
-    season_use: f.get("season_use"),
+    skin_use: f.get("skin_use"), season: f.get("season"), time_of_day: f.get("time_of_day"),
+    situations: f.getAll("situations"),
     raw_ingredients: f.get("raw_ingredients"),
     concentrations,
   };

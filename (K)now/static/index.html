@@ -79,12 +79,32 @@
             placeholder="쇼핑몰의 전성분을 통째로 붙여넣어 주세요. 예: 정제수, 글리세린, 나이아신아마이드, ..."></textarea>
         </label>
         <p id="f-preview" class="muted small"></p>
-        <fieldset>
-          <legend>쓰는 시기</legend>
-          <label class="radio"><input type="radio" name="season_use" value="dry"> <span>건조할 때용</span></label>
-          <label class="radio"><input type="radio" name="season_use" value="oily"> <span>유분 많을 때용</span></label>
-          <label class="radio"><input type="radio" name="season_use" value="all" checked> <span>연중</span></label>
-        </fieldset>
+        <!-- 쓰는 시기: 전성분을 읽으면 하나씩 추천해 고르고 "추천" 표시를 붙인다. 바꿀 수 있다. -->
+        <div class="use-group">
+          <p class="use-title">쓰는 시기</p>
+          <fieldset><legend>피부 상태</legend>
+            <label class="radio"><input type="radio" name="skin_use" value="very_dry"> <span>아주 건조할 때</span></label>
+            <label class="radio"><input type="radio" name="skin_use" value="dry"> <span>건조할 때</span></label>
+            <label class="radio"><input type="radio" name="skin_use" value="all" checked> <span>피부 상관없이</span></label>
+            <label class="radio"><input type="radio" name="skin_use" value="oily"> <span>유분 많을 때</span></label>
+          </fieldset>
+          <fieldset><legend>계절</legend>
+            <label class="radio"><input type="radio" name="season" value="winter"> <span>겨울</span></label>
+            <label class="radio"><input type="radio" name="season" value="transition"> <span>환절기</span></label>
+            <label class="radio"><input type="radio" name="season" value="summer"> <span>여름</span></label>
+            <label class="radio"><input type="radio" name="season" value="all" checked> <span>연중</span></label>
+          </fieldset>
+          <fieldset><legend>하루 중</legend>
+            <label class="radio"><input type="radio" name="time_of_day" value="am"> <span>아침</span></label>
+            <label class="radio"><input type="radio" name="time_of_day" value="pm"> <span>저녁</span></label>
+            <label class="radio"><input type="radio" name="time_of_day" value="both" checked> <span>아침저녁</span></label>
+          </fieldset>
+          <fieldset><legend>상황 <span class="muted small">(해당할 때만, 여러 개 가능)</span></legend>
+            <label class="radio"><input type="checkbox" name="situations" value="예민할 때"> <span>예민할 때</span></label>
+            <label class="radio"><input type="checkbox" name="situations" value="각질 정리할 때"> <span>각질 정리할 때</span></label>
+            <label class="radio"><input type="checkbox" name="situations" value="트러블 날 때"> <span>트러블 날 때</span></label>
+          </fieldset>
+        </div>
         <details>
           <summary>핵심 성분 농도 (아는 경우만)</summary>
           <div id="f-conc"></div>

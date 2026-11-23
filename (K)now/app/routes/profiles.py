@@ -33,7 +33,8 @@ def create_profile(body: NewProfile):
 # ---- 내보내기 / 가져오기 (JSON 파일) ----
 # 제품은 카테고리를 id가 아니라 이름으로 저장한다. 다른 컴퓨터의 DB에서도 읽히게 하기 위해서다.
 # 성분 분해(product_ingredient)는 전성분 원문에서 다시 만들 수 있으므로 원문만 담는다.
-PRODUCT_FIELDS = ["name", "brand", "price", "volume", "opened_on", "expires_on", "season_use", "raw_ingredients",
+PRODUCT_FIELDS = ["name", "brand", "price", "volume", "opened_on", "expires_on", "raw_ingredients",
+                  "skin_use", "season", "time_of_day", "situations",
                   "remaining_pct", "remaining_set_on", "container", "pao_months"]
 # 장부는 제품 id 없이 내용만 담는다(가져온 쪽 DB에서는 id가 달라지므로).
 LEDGER_FIELDS = ["entry_on", "kind", "product_name", "amount"]
@@ -73,6 +74,8 @@ def import_profile(data: dict):
             name = f"{base} ({n})"
         pid = conn.execute("INSERT INTO profile (name) VALUES (?)", (name,)).lastrowid
         for pr in data.get("products", []):
+            if "skin_use" not in pr:  # 옛 파일: 쓰는 시기가 season_use 하나뿐이었다
+                pr = {**pr, "skin_use": pr.get("season_use", "all"), "season": "all", "time_of_day": "both", "situations": ""}
             cat = conn.execute("SELECT id FROM category WHERE name = ?", (pr.get("category"),)).fetchone()
             if not cat:
                 raise HTTPException(400, f"카테고리 '{pr.get('category')}'를 알 수 없어요. 파일을 확인해 주세요.")

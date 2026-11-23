@@ -56,11 +56,16 @@ CREATE TABLE IF NOT EXISTS product (
     volume TEXT,
     opened_on TEXT,
     expires_on TEXT,
-    season_use TEXT NOT NULL DEFAULT 'all' CHECK (season_use IN ('dry', 'oily', 'all')),
+    season_use TEXT NOT NULL DEFAULT 'all' CHECK (season_use IN ('dry', 'oily', 'all')),  -- 옛 칸. skin_use로 바뀜(안 씀)
     raw_ingredients TEXT NOT NULL DEFAULT '',
     remaining_pct INTEGER,      -- 남은 양(0~100). NULL이면 직접 조절한 적 없음 -> 개봉일·사용 기한으로 추정
     remaining_set_on TEXT,      -- 남은 양을 마지막으로 조절한 날짜
-    pao_months INTEGER,         -- 개봉 후 사용기간(개월). 개봉일 + 이 기간과 사용 기한 중 이른 날까지 쓴다
+    pao_months INTEGER,
+    -- 쓰는 시기(2026-11-23 네 가지로 나눔). 값과 화면 이름은 app/routes/products.py
+    skin_use TEXT,              -- 피부 상태: very_dry / dry / all / oily
+    season TEXT,                -- 계절: winter / transition / summer / all
+    time_of_day TEXT,           -- 하루 중: am / pm / both
+    situations TEXT,            -- 상황(쉼표로 여러 개): 예민할 때, 각질 정리할 때, 트러블 날 때         -- 개봉 후 사용기간(개월). 개봉일 + 이 기간과 사용 기한 중 이른 날까지 쓴다
     container TEXT              -- 병 그림 모양. 크림만 '단지'/'튜브' 중 고름. NULL이면 카테고리 기본 모양
 );
 CREATE TABLE IF NOT EXISTS product_ingredient (
@@ -128,6 +133,10 @@ ADDED_COLUMNS = [
     ("product", "remaining_set_on", "TEXT"),
     ("product", "container", "TEXT"),
     ("product", "pao_months", "INTEGER"),
+    ("product", "skin_use", "TEXT"),
+    ("product", "season", "TEXT"),
+    ("product", "time_of_day", "TEXT"),
+    ("product", "situations", "TEXT"),
     ("product_ingredient", "below_1pct", "INTEGER NOT NULL DEFAULT 0"),
 ]
 
@@ -144,6 +153,9 @@ def init_db() -> None:
     with connect() as conn:
         conn.executescript(SCHEMA)
         _add_missing_columns(conn)
+        # 옛 '쓰는 시기'(season_use)를 새 칸으로 옮긴다. 이미 옮긴 제품은 건드리지 않는다.
+        conn.execute("UPDATE product SET skin_use = season_use, season = 'all', time_of_day = 'both', situations = ''"
+                     " WHERE skin_use IS NULL")
         conn.execute("DROP TABLE IF EXISTS saved_money")  # 장부(ledger_entry)의 '참음'으로 대체됨
         seed = json.loads(SEED_TAGS.read_text(encoding="utf-8"))
         for name in seed["categories"]:

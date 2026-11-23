@@ -70,6 +70,9 @@
       2026-11-23 추가: 가격은 '산 가격'(사용자 질문에 추천, 최저가는 스크래핑 금지라 제외). 개봉 후 사용기간
       product.pao_months(기본 12개월) → '이 날까지 쓰세요' = min(사용 기한, 개봉일+기간). 미개봉은 개봉일 비움.
       제품 상세의 '정보 고치기'(PUT /api/products/{id}, 전성분도 다시 읽음).
+      쓰는 시기를 네 가지로(사용자 요청): product.skin_use/season/time_of_day/situations(옛 season_use는 안 씀,
+      시작할 때 자동으로 옮김). 추천 규칙은 overlap.recommend_skin/season/time/situations, 기준은 config.py.
+      7단계 휴면 판정은 skin_use와 피부 기록을 비교할 것. 상세 화면의 진정·재생 등은 '보조 효능'으로 표시.
       걱정: 글라이콜류 때문에 많은 제품의 주력 효능이 '수분'이 됨(발효 에센스 예) → 8단계에서 조정.
       화면 확인 방법: 임시 DB로 8001번 테스트 서버를 띄우고 Windows 크롬 headless로 iframe(375px) 페이지를 찍는다.
 - [ ] 6단계: 중복도 계산 모듈 + 단위 테스트

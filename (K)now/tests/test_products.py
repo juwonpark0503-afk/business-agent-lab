@@ -17,7 +17,7 @@ def test_미리_읽기(tmp_path, monkeypatch):
     with client(tmp_path, monkeypatch) as c:
         data = c.post("/api/products/preview", json={"text": SERUM}).json()
         assert data["count"] == 6
-        assert data["season"] in ("dry", "oily", "all")
+        assert set(data["use"]) == {"skin_use", "season", "time_of_day", "situations"}
         assert data["main_effect"] is not None
         assert c.post("/api/products/preview", json={"text": "  "}).status_code == 400
 
@@ -28,12 +28,14 @@ def test_올리기_목록_남은양_내리기(tmp_path, monkeypatch):
         opened = (date.today() - timedelta(days=30)).isoformat()
         expires = (date.today() + timedelta(days=30)).isoformat()
         body = {"category": "크림", "name": "장벽 크림", "price": 30000, "container": "튜브",
-                "opened_on": opened, "expires_on": expires, "season_use": "dry", "raw_ingredients": SERUM,
+                "opened_on": opened, "expires_on": expires, "skin_use": "dry", "season": "winter",
+                "time_of_day": "pm", "situations": ["예민할 때"], "raw_ingredients": SERUM,
                 "concentrations": [{"ingredient": "나이아신아마이드", "percent": 5}]}
         r = c.post(f"/api/profiles/{pid}/products", json=body)
         assert r.status_code == 200, r.text
         [p] = c.get(f"/api/profiles/{pid}/products").json()
         assert p["container"] == "튜브"
+        assert (p["skin_label"], p["season_label"], p["time_label"], p["situations"]) == ("건조할 때", "겨울", "저녁", ["예민할 때"])
         # 개봉 30일, 기한까지 30일 → 절반쯤 남았다고 추정
         assert p["remaining_estimated"] and 45 <= p["remaining"] <= 55
         assert p["expiry_soon"] and p["days_left"] == 30

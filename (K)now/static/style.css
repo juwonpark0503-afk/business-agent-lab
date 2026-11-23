@@ -114,7 +114,7 @@ a.back { color: var(--ink); font-size: 14px; }
 /* 제품 올리기 */
 .form { display: flex; flex-direction: column; gap: 14px; }
 .form label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
-.form input:not([type=radio]):not([type=range]), .form textarea, .form select {
+.form input:not([type=radio]):not([type=checkbox]):not([type=range]), .form textarea, .form select {
   font: inherit; padding: 10px; border: 1px solid var(--shelf); border-radius: 6px; background: #fff; color: var(--ink);
   box-sizing: border-box; width: 100%; }
 .form .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -133,3 +133,7 @@ a.back { color: var(--ink); font-size: 14px; }
 .sheet .actions { flex-wrap: wrap; }
 .sheet .actions #sheet-save { order: -1; flex: 1 1 100%; }
 .sheet .actions button { white-space: nowrap; }
+/* 쓰는 시기 네 가지 묶음 */
+.use-group { display: flex; flex-direction: column; gap: 12px; }
+.use-title { margin: 0; font-size: 14px; }
+.form .use-group legend { font-size: 13px; color: #6b7280; }

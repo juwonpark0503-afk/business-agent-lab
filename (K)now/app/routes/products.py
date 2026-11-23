@@ -6,12 +6,17 @@ from pydantic import BaseModel
 
 from app.core import config
 from app.core.dictionary import analyze, find
-from app.core.overlap import effect_profile, main_effect, recommend_season
+from app.core import overlap
+from app.core.overlap import effect_profile, main_effect
 from app.db import connect, load_lookup, load_tags
 
 router = APIRouter(prefix="/api")
 
-SEASONS = {"dry": "건조할 때용", "oily": "유분 많을 때용", "all": "연중"}
+# 쓰는 시기 네 가지: 저장하는 값 -> 화면 이름
+SKIN_USES = {"very_dry": "아주 건조할 때", "dry": "건조할 때", "all": "피부 상관없이", "oily": "유분 많을 때"}
+SEASONS = {"winter": "겨울", "transition": "환절기", "summer": "여름", "all": "연중"}
+TIMES = {"am": "아침", "pm": "저녁", "both": "아침저녁"}
+SITUATIONS = list(config.SITUATION_EFFECTS)  # 예민할 때, 각질 정리할 때, 트러블 날 때
 CONTAINERS = {"크림": ["단지", "튜브"]}  # 카테고리별로 고를 수 있는 용기. 없으면 기본 모양 하나
 
 
@@ -34,20 +39,43 @@ class Text(BaseModel):
 
 @router.post("/products/preview")
 def preview(body: Text):
-    """등록 전에 전성분을 읽어 보여준다(저장하지 않음). 쓰는 시기 추천도 여기서 한다."""
+    """등록 전에 전성분을 읽어 보여준다(저장하지 않음). 쓰는 시기 네 가지 추천도 여기서 한다."""
     with connect() as conn:
         items, tags, profile = _read(conn, body.text)
-    if not items:
-        raise HTTPException(400, "전성분을 읽지 못했어요. 쉼표로 구분된 성분 목록을 붙여넣어 주세요.")
+        if not items:
+            raise HTTPException(400, "전성분을 읽지 못했어요. 쉼표로 구분된 성분 목록을 붙여넣어 주세요.")
+        use = recommend_use(conn, items, tags)
     return {
         "count": len(items),
         "unknown": sum(1 for it in items if it["ingredient_id"] is None),
         "main_effect": main_effect(profile),
         "effects": _sorted_effects(profile),
-        "season": recommend_season(items, tags),
+        "use": use,
         # 핵심 성분 농도를 고를 때 쓸 이름(사전에서 찾은 성분만)
         "known_names": [it["raw_name"] for it in items if it["ingredient_id"] is not None],
     }
+
+
+def _ids(conn, names: list[str]) -> set[int]:
+    """성분 이름 목록(config)을 사전 id 집합으로 바꾼다."""
+    marks = ",".join("?" * len(names))
+    return {r["id"] for r in conn.execute(f"SELECT id FROM ingredient WHERE name_ko IN ({marks})", names)}
+
+
+def recommend_use(conn, items: list[dict], tags: dict) -> dict:
+    """쓰는 시기 네 가지 추천. 계산은 app/core/overlap.py, 기준은 app/core/config.py."""
+    skin = overlap.recommend_skin(items, tags)
+    return {
+        "skin_use": skin,
+        "season": overlap.recommend_season(skin),
+        "time_of_day": overlap.recommend_time(items, _ids(conn, config.PM_ANYWHERE),
+                                              _ids(conn, config.PM_ABOVE_1PCT), _ids(conn, config.AM_INGREDIENTS)),
+        "situations": overlap.recommend_situations(items, tags),
+    }
+
+
+def _split(text: str | None) -> list[str]:
+    return [x for x in (text or "").split(",") if x]
 
 
 class Concentration(BaseModel):
@@ -65,7 +93,10 @@ class NewProduct(BaseModel):
     expires_on: str | None = None     # 용기에 적힌 사용 기한(안 뜯어도 넣을 수 있음)
     pao_months: int | None = None     # 개봉 후 사용기간(개월). 용기의 열린 뚜껑 그림 옆 "12M"
     remaining_pct: int | None = None  # 고칠 때 None이면 원래 값을 그대로 둔다
-    season_use: str = "all"
+    skin_use: str = "all"
+    season: str = "all"
+    time_of_day: str = "both"
+    situations: list[str] = []
     container: str | None = None
     raw_ingredients: str
     concentrations: list[Concentration] = []
@@ -106,8 +137,10 @@ def _save(conn, profile_id: int, body: NewProduct, product_id: int | None = None
     name = body.name.strip()
     if not name:
         raise HTTPException(400, "제품명을 입력해 주세요.")
-    if body.season_use not in SEASONS:
-        raise HTTPException(400, "쓰는 시기를 골라 주세요.")
+    if body.skin_use not in SKIN_USES or body.season not in SEASONS or body.time_of_day not in TIMES:
+        raise HTTPException(400, "쓰는 시기(피부 상태, 계절, 하루 중)를 하나씩 골라 주세요.")
+    if any(x not in SITUATIONS for x in body.situations):
+        raise HTTPException(400, "상황은 목록에 있는 것만 골라 주세요.")
     if body.remaining_pct is not None and not 0 <= body.remaining_pct <= 100:
         raise HTTPException(400, "남은 양은 0에서 100 사이로 정해 주세요.")
     if body.pao_months is not None and not 1 <= body.pao_months <= 60:
@@ -136,7 +169,8 @@ def _save(conn, profile_id: int, body: NewProduct, product_id: int | None = None
 
     fields = {"category_id": cat["id"], "name": name, "brand": (body.brand or "").strip() or None, "price": body.price,
               "volume": (body.volume or "").strip() or None, "opened_on": opened, "expires_on": expires,
-              "pao_months": body.pao_months, "season_use": body.season_use,
+              "pao_months": body.pao_months, "skin_use": body.skin_use, "season": body.season,
+              "time_of_day": body.time_of_day, "situations": ",".join(body.situations),
               "raw_ingredients": body.raw_ingredients, "container": container}
     if body.remaining_pct is not None:
         fields["remaining_pct"] = body.remaining_pct
@@ -194,8 +228,8 @@ def get_product(product_id: int):
             "SELECT i.name_ko, pc.percent FROM product_concentration pc JOIN ingredient i ON i.id = pc.ingredient_id"
             " WHERE pc.product_id = ?", (product_id,))]
     keys = ["id", "category", "name", "brand", "price", "volume", "opened_on", "expires_on", "pao_months",
-            "remaining_pct", "season_use", "container", "raw_ingredients"]
-    return {**{k: r[k] for k in keys}, "concentrations": conc}
+            "remaining_pct", "skin_use", "season", "time_of_day", "container", "raw_ingredients"]
+    return {**{k: r[k] for k in keys}, "situations": _split(r["situations"]), "concentrations": conc}
 
 
 def estimate_remaining(row, today: date, use_by: date | None) -> tuple[int, bool]:
@@ -235,7 +269,10 @@ def list_products(profile_id: int):
                 "opened_on": r["opened_on"], "expires_on": r["expires_on"], "pao_months": r["pao_months"],
                 "after_open": dl["after_open"].isoformat() if dl["after_open"] else None,
                 "use_by": dl["use_by"].isoformat() if dl["use_by"] else None,
-                "season_use": r["season_use"], "season_label": SEASONS[r["season_use"]],
+                "skin_use": r["skin_use"], "skin_label": SKIN_USES.get(r["skin_use"], ""),
+                "season": r["season"], "season_label": SEASONS.get(r["season"], ""),
+                "time_of_day": r["time_of_day"], "time_label": TIMES.get(r["time_of_day"], ""),
+                "situations": _split(r["situations"]),
                 "main_effect": main_effect(profile), "effects": _sorted_effects(profile)[:3],
                 "remaining": remaining, "remaining_estimated": estimated,
                 "days_left": days_left,
