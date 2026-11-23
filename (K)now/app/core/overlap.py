@@ -1,14 +1,17 @@
 """중복도 계산 모듈. DB·웹을 모르는 순수 함수만 둔다(단위 테스트를 쉽게 하기 위해).
 
-지금(5단계)은 선반에 필요한 부분만 있다: 성분 가중치, 효능 분포, 주력 효능,
-쓰는 시기 추천(피부 상태·계절·하루 중·상황).
-두 제품의 유사도와 No/Know/Now 판정은 6단계에서 이 파일에 더한다.
+- 선반에 쓰는 것: 성분 가중치, 효능 분포, 주력 효능, 쓰는 시기 추천(피부 상태·계절·하루 중·상황)
+- 확인하기에 쓰는 것: 두 제품의 성분 점수, 효능 점수, 유사도, No/Know/Now 판정
 
 성분 목록(items)은 app/core/dictionary.analyze()가 돌려주는 모양이다:
     [{"position": 1, "ingredient_id": 3 또는 None, "below_1pct": False}, ...]
 태그 표(tags_of)는 {성분 id: {"효능": [...], "특성": [...]}} 모양이다.
 """
+import math
+import re
+
 from app.core import config
+from app.core.parser import normalize
 
 
 def weight(position: int, below_1pct: bool) -> float:
@@ -103,3 +106,90 @@ def recommend_situations(items: list[dict], tags_of: dict[int, dict]) -> list[st
                 continue
             result.append(situation)
     return result
+
+
+# ---------------- 두 제품 비교 ----------------
+
+def ingredient_key(it: dict) -> str:
+    """성분을 비교할 때 쓰는 열쇠. 사전에 있으면 성분 id, 없으면(미분류) 괄호를 뺀 이름을 정리한 것.
+    사전에 없는 성분도 이름이 같으면 겹친 것으로 센다(명세: 미분류는 겹침 계산에만 쓴다)."""
+    if it["ingredient_id"] is not None:
+        return f"id:{it['ingredient_id']}"
+    return "raw:" + normalize(re.sub(r"[(\[{][^)\]}]*[)\]}]", "", it["raw_name"]))
+
+
+def ingredient_weights(items: list[dict]) -> dict[str, float]:
+    """제품의 성분별 가중치. 같은 성분이 두 번 적혀 있으면 큰 쪽을 쓴다."""
+    weights: dict[str, float] = {}
+    for it in items:
+        key = ingredient_key(it)
+        weights[key] = max(weights.get(key, 0.0), weight(it["position"], it["below_1pct"]))
+    return weights
+
+
+def ingredient_score(a: dict[str, float], b: dict[str, float]) -> float:
+    """성분 점수(0~1) = 겹치는 가중치의 합 / 전체 가중치의 합.
+
+    성분마다 두 제품 중 작은 가중치를 '겹친 만큼', 큰 가중치를 '전체'로 보고 모두 더한다.
+    같은 성분이 두 제품 모두 앞쪽에 있으면 점수가 크고, 한쪽에만 있거나 한쪽은 뒤쪽이면 작다.
+    """
+    keys = set(a) | set(b)
+    total = sum(max(a.get(k, 0.0), b.get(k, 0.0)) for k in keys)
+    if total == 0:
+        return 0.0
+    return sum(min(a.get(k, 0.0), b.get(k, 0.0)) for k in keys) / total
+
+
+def effect_score(a: dict[str, float], b: dict[str, float]) -> float:
+    """효능 점수(0~1): 두 제품의 효능 분포가 얼마나 비슷한지(코사인 유사도).
+
+    효능별 가중치 합을 화살표(벡터)로 보고 두 화살표의 방향이 얼마나 같은지 잰다.
+    양이 많고 적음보다 '어떤 효능이 어떤 비율로 섞였는지'가 같을수록 1에 가깝다.
+    """
+    dot = sum(a[e] * b.get(e, 0.0) for e in a)
+    size = math.sqrt(sum(v * v for v in a.values())) * math.sqrt(sum(v * v for v in b.values()))
+    return dot / size if size else 0.0
+
+
+def same_purpose(category_a: str, category_b: str) -> bool:
+    """카테고리 용도가 같은지(세럼·앰플·에센스는 같은 용도, 크림은 따로)."""
+    group = config.PURPOSE_GROUPS
+    return group.get(category_a, category_a) == group.get(category_b, category_b)
+
+
+def verdict(similarity: float, purpose_same: bool, skin_same: bool, main_same: bool) -> str:
+    """판정(명세 6번).
+
+    - No: 카테고리 용도와 쓰는 시기(피부 상태)가 같고 유사도 NO_THRESHOLD 이상
+    - Know: 유사도 KNOW_THRESHOLD 이상, 또는 주력 효능은 같지만 쓰는 시기가 다름
+            (겨울용 리치 크림과 여름용 젤 크림은 No가 아님)
+    - Now: 그 외
+    """
+    if purpose_same and skin_same and similarity >= config.NO_THRESHOLD:
+        return "No"
+    if similarity >= config.KNOW_THRESHOLD or (main_same and not skin_same):
+        return "Know"
+    return "Now"
+
+
+VERDICT_ORDER = {"No": 2, "Know": 1, "Now": 0}  # 여러 제품과 비교했을 때 가장 강한 판정을 쓴다
+
+
+def compare(new: dict, owned: dict) -> dict:
+    """사려는 제품(new)과 보유 제품(owned) 하나를 비교한다.
+
+    제품 모양: {"items": [...], "category": "세럼", "skin_use": "all"}
+    반환: 성분 점수, 효능 점수, 유사도, 판정, 겹친 성분 열쇠와 가중치
+    """
+    wa, wb = ingredient_weights(new["items"]), ingredient_weights(owned["items"])
+    tags = new["tags_of"]
+    pa, pb = effect_profile(new["items"], tags), effect_profile(owned["items"], tags)
+    ing, eff = ingredient_score(wa, wb), effect_score(pa, pb)
+    sim = ing * config.INGREDIENT_RATIO + eff * config.EFFECT_RATIO
+    main_a, main_b = main_effect(pa), main_effect(pb)
+    result = verdict(sim, same_purpose(new["category"], owned["category"]),
+                     new["skin_use"] == owned["skin_use"], main_a is not None and main_a == main_b)
+    # 겹친 성분: 가중치가 큰 순서, 같으면 사려는 제품의 전성분 순서
+    shared = sorted(((k, wa[k], wb[k]) for k in wa if k in wb), key=lambda x: -(x[1] + x[2]))
+    return {"ingredient_score": ing, "effect_score": eff, "similarity": sim, "verdict": result,
+            "main_effect": main_b, "shared": [{"key": k, "weight_new": x, "weight_owned": y} for k, x, y in shared]}

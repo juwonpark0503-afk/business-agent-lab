@@ -1,0 +1,85 @@
+from datetime import date, timedelta
+
+from fastapi.testclient import TestClient
+
+from app.main import app
+
+HYDRA = "정제수, 글리세린, 부틸렌글라이콜, 소듐하이알루로네이트, 판테놀, 베타인, 페녹시에탄올"
+RICH = "정제수, 시어버터, 스쿠알란, 세라마이드엔피, 콜레스테롤, 페녹시에탄올"
+
+
+def client(tmp_path, monkeypatch):
+    import app.db as db
+    monkeypatch.setattr(db, "DB_PATH", tmp_path / "t.db")
+    return TestClient(app)
+
+
+def setup(c):
+    me = c.post("/api/profiles", json={"name": "나"}).json()["id"]
+    friend = c.post("/api/profiles", json={"name": "친구"}).json()["id"]
+    return me, friend
+
+
+def test_같은_수분_세럼은_No_크림은_다르게(tmp_path, monkeypatch):
+    with client(tmp_path, monkeypatch) as c:
+        me, friend = setup(c)
+        opened = (date.today() - timedelta(days=50)).isoformat()
+        c.post(f"/api/profiles/{me}/products", json={
+            "category": "세럼", "name": "수분 세럼", "price": 20000, "raw_ingredients": HYDRA,
+            "opened_on": opened, "remaining_pct": 50, "skin_use": "all"})
+        c.post(f"/api/profiles/{friend}/products", json={"category": "앰플", "name": "친구 앰플", "raw_ingredients": HYDRA})
+        r = c.post(f"/api/profiles/{me}/check",
+                   json={"name": "새 수분 앰플", "price": 30000, "category": "앰플", "raw_ingredients": HYDRA}).json()
+        assert r["verdict"] == "No" and r["sentence"] == "이미 가진 제품과 용도가 겹쳐요"
+        assert "수분 세럼과 유사도 100%" in r["summary"][1]
+        # 살 시점: 개봉 50일에 절반 썼으니 50일 뒤쯤 바닥
+        assert r["revisit"]["date"] == (date.today() + timedelta(days=50)).isoformat()
+        assert "2만 원에서 5만 원이 돼요" in r["money"]["text"]
+        assert r["friends"] == [{"profile": "친구", "product": "친구 앰플", "similarity": 100}]
+        # 리치 크림은 용도(크림)와 쓰는 시기가 달라 No가 아니다
+        r2 = c.post(f"/api/profiles/{me}/check",
+                    json={"name": "리치 크림", "category": "크림", "raw_ingredients": RICH}).json()
+        assert r2["verdict"] != "No"
+
+
+def test_선반이_비었으면_Now(tmp_path, monkeypatch):
+    with client(tmp_path, monkeypatch) as c:
+        me, _ = setup(c)
+        r = c.post(f"/api/profiles/{me}/check", json={"name": "x", "category": "세럼", "raw_ingredients": HYDRA}).json()
+        assert r["verdict"] == "Now" and r["closest"] is None
+        assert c.post(f"/api/profiles/{me}/check", json={"name": "x", "category": "세럼", "raw_ingredients": ""}).status_code == 400
+
+
+def test_안_사기로_함과_샀어요(tmp_path, monkeypatch):
+    import app.db as db
+    with client(tmp_path, monkeypatch) as c:
+        me, _ = setup(c)
+        r = c.post(f"/api/profiles/{me}/check",
+                   json={"name": "참을 세럼", "price": 30000, "category": "세럼", "raw_ingredients": HYDRA}).json()
+        assert c.post(f"/api/checks/{r['id']}/decision", json={"decision": "안 사기로 함"}).json()["ok"]
+        assert c.post(f"/api/checks/{r['id']}/decision", json={"decision": "샀어요"}).status_code == 409  # 두 번 기록 안 됨
+
+        r = c.post(f"/api/profiles/{me}/check",
+                   json={"name": "산 세럼", "price": 25000, "category": "세럼", "raw_ingredients": HYDRA}).json()
+        got = c.post(f"/api/checks/{r['id']}/decision", json={"decision": "샀어요"}).json()
+        [p] = c.get(f"/api/profiles/{me}/products").json()
+        assert p["id"] == got["product_id"] and p["name"] == "산 세럼" and p["price"] == 25000
+        with db.connect() as conn:
+            ledger = [(x["kind"], x["product_name"], x["amount"]) for x in conn.execute(
+                "SELECT kind, product_name, amount FROM ledger_entry ORDER BY id")]
+        assert ledger == [("참음", "참을 세럼", 30000), ("들임", "산 세럼", 25000)]
+
+
+def test_다시_볼_때가_된_제품(tmp_path, monkeypatch):
+    import app.db as db
+    with client(tmp_path, monkeypatch) as c:
+        me, _ = setup(c)
+        r = c.post(f"/api/profiles/{me}/check", json={"name": "나중에", "category": "세럼", "raw_ingredients": HYDRA}).json()
+        c.post(f"/api/checks/{r['id']}/decision", json={"decision": "안 사기로 함"})
+        assert c.get(f"/api/profiles/{me}/revisits").json() == []  # 다시 볼 날짜가 없음(선반이 비어 No가 아님)
+        with db.connect() as conn:  # 다시 볼 날짜가 오늘이 됐다고 치자
+            conn.execute("UPDATE check_result SET revisit_on = ? WHERE id = ?", (date.today().isoformat(), r["id"]))
+            conn.commit()
+        assert [x["product_name"] for x in c.get(f"/api/profiles/{me}/revisits").json()] == ["나중에"]
+        c.post(f"/api/checks/{r['id']}/revisited")
+        assert c.get(f"/api/profiles/{me}/revisits").json() == []

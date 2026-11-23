@@ -137,3 +137,63 @@ a.back { color: var(--ink); font-size: 14px; }
 .use-group { display: flex; flex-direction: column; gap: 12px; }
 .use-title { margin: 0; font-size: 14px; }
 .form .use-group legend { font-size: 13px; color: #6b7280; }
+
+/* ---------- 확인하기 ---------- */
+:root {
+  /* 판정 글자 색(색이 있는 곳은 병 속 액체와 판정 글자뿐) */
+  --verdict-No: #C4513A;
+  --verdict-Know: #B8841C;
+  --verdict-Now: #2F7D5B;
+}
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.verdict { text-align: center; margin: 8px 0 16px; }
+.verdict-logo { font-size: 64px; font-weight: 800; letter-spacing: 0.02em; line-height: 1.1; }
+.verdict-logo span { color: var(--faded); transition: color 0.35s ease calc(var(--i) * 90ms); }
+.verdict.v-No .verdict-logo span.on { color: var(--verdict-No); }
+.verdict.v-Know .verdict-logo span.on { color: var(--verdict-Know); }
+.verdict.v-Now .verdict-logo span.on { color: var(--verdict-Now); }
+.verdict-sentence { font-size: 18px; font-weight: 700; margin: 8px 0 0; }
+.check-summary { text-align: center; margin-bottom: 12px; }
+.check-summary p { margin: 2px 0; }
+/* 글자가 켜지는 움직임: 처음엔 꺼진 색으로 보였다가 켜진다 */
+.verdict-logo span.on { animation: light-up 0.5s ease both; animation-delay: calc(var(--i) * 90ms); }
+@keyframes light-up { from { color: var(--faded); } }
+/* 윤곽선 병이 선반에 놓인다 */
+.new-bottle svg { animation: place 0.6s ease 0.5s both; }
+@keyframes place { from { transform: translateY(-28px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .verdict-logo span, .verdict-logo span.on, .new-bottle svg { animation: none; transition: none; }
+}
+.check-shelf { justify-content: center; }
+.bottle-btn.closest .bottle-name { font-weight: 700; }
+.new-bottle .bottle-name { color: #6b7280; }
+.check-lines { list-style: none; padding: 0; margin: 16px 0; display: flex; flex-direction: column; gap: 8px; line-height: 1.5; }
+.check-lines .k { display: inline-block; min-width: 64px; color: #6b7280; font-size: 13px; }
+
+/* 성분 겹쳐보기 */
+.overlay h3 { margin: 24px 0 4px; }
+.overlay-head { display: grid; grid-template-columns: 1fr 40px 1fr; font-size: 13px; font-weight: 700; margin: 12px 0 6px; }
+.overlay-head span:first-child { text-align: right; }
+.overlay-head span:last-child { grid-column: 3; }
+.overlay-body { display: grid; grid-template-columns: 1fr 40px 1fr; position: relative; }
+.overlay-body ol { list-style: none; margin: 0; padding: 0; }
+.col-a { text-align: right; }
+.links { width: 100%; height: 100%; overflow: visible; }
+.links path { fill: none; stroke: var(--ink); stroke-opacity: 0.35; }
+.ing { padding: 2px 0; line-height: 1.3; word-break: keep-all; overflow-wrap: anywhere; color: #6b7280; }
+.ing.shared { color: var(--ink); }
+/* 위쪽(함량 많은) 성분일수록 글자를 크게 */
+.ing.w3 { font-size: 16px; }
+.ing.w2 { font-size: 14px; }
+.ing.w1 { font-size: 12.5px; }
+.ing.w05 { font-size: 11.5px; }
+.pct-line { border-top: 1.5px dashed var(--shelf); color: #6b7280; font-size: 11px; padding: 2px 0 4px; margin-top: 4px; }
+.mark { font-size: 10px; border: 1px solid #6b7280; border-radius: 3px; padding: 0 3px; margin: 0 3px; vertical-align: 1px; }
+.decide { align-items: center; }
+.decide-buttons { display: flex; gap: 8px; }
+.disclaimer { text-align: center; margin-top: 24px; }
+
+/* 선반 위쪽: 다시 볼 때가 된 제품 */
+.revisits { border: 1px solid var(--shelf); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; }
+.revisits-title { margin: 0 0 6px; font-size: 14px; font-weight: 700; }
+.revisit-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; }

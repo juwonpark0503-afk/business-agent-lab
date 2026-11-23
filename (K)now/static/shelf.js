@@ -20,6 +20,7 @@ async function loadShelf() {
   if (!currentId) return;
   shelfProducts = await (await fetch(`/api/profiles/${currentId}/products`)).json();
   renderShelf();
+  loadRevisits(); // check.js: 선반 위쪽의 '다시 볼 때가 된 제품'
 }
 
 function renderShelf() {
@@ -87,6 +88,7 @@ function openSheet(p) {
       ${row("사용 기한", esc(p.expires_on ?? ""))}
       ${row("개봉 후", p.after_open ? `${p.pao_months}개월 → ${esc(p.after_open)}` : (p.pao_months ? `${p.pao_months}개월` : ""))}
       ${row("이 날까지", p.use_by ? `<strong>${esc(p.use_by)}</strong> (${p.days_left < 0 ? "지남" : p.days_left + "일 남음"})` : "")}
+      ${row("예상 소진일", p.empty_on ? esc(p.empty_on) : '<span class="muted">모름 · 개봉일과 남은 양을 넣으면 계산해요</span>')}
     </dl>
     ${p.use_by ? "" : '<p class="muted small">사용 기한이나 개봉일을 넣으면 언제까지 써야 하는지 알려드려요.</p>'}
     <label class="remaining">남은 양 <strong id="sheet-pct">${p.remaining}%</strong>

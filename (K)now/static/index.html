@@ -34,6 +34,7 @@
           <button class="small" data-group="effect">효능별</button>
         </div>
       </div>
+      <div id="revisits" class="revisits" hidden></div>
       <div id="shelf"></div>
       <div id="shelf-empty" class="empty" hidden>
         <div class="shelf-line"></div>
@@ -118,8 +119,21 @@
       </form>
     </section>
     <section id="view-check" hidden>
-      <h2>확인하기</h2>
-      <p class="muted">사려는 제품과 내 선반이 얼마나 겹치는지 확인하는 화면이에요. 아직 만드는 중이에요.</p>
+      <form id="check-form" class="form" novalidate>
+        <h2>사기 전에 확인하기</h2>
+        <label>제품명 <input name="name" autocomplete="off"></label>
+        <div class="two">
+          <label>가격(원) <input name="price" inputmode="numeric" autocomplete="off"></label>
+          <label>카테고리
+            <select name="category"><option>세럼</option><option>앰플</option><option>에센스</option><option>크림</option></select>
+          </label>
+        </div>
+        <label>전성분
+          <textarea name="raw_ingredients" rows="6" placeholder="쇼핑몰의 전성분을 통째로 붙여넣어 주세요."></textarea>
+        </label>
+        <button type="submit">겹치는지 확인하기</button>
+      </form>
+      <div id="check-result" hidden></div>
     </section>
     <section id="view-ledger" hidden>
       <h2>장부</h2>
@@ -139,5 +153,6 @@
   <script src="/bottles.js"></script>
   <script src="/app.js"></script>
   <script src="/shelf.js"></script>
+  <script src="/check.js"></script>
 </body>
 </html>

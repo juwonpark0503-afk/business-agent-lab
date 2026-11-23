@@ -1,5 +1,5 @@
 """제품 API: 전성분 미리 읽기, 선반에 올리기, 정보 고치기, 선반 보기, 남은 양 조절, 선반에서 내리기."""
-from datetime import date
+from datetime import date, timedelta
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
@@ -245,40 +245,63 @@ def estimate_remaining(row, today: date, use_by: date | None) -> tuple[int, bool
     return 100, True
 
 
+def expected_empty(row, use_by: date | None) -> date | None:
+    """예상 소진일(명세 기능 7). 개봉일부터 남은 양을 조절한 날까지 줄어든 양으로 하루 사용량을 구하고,
+    남은 양을 그 사용량으로 나눠 바닥나는 날을 구한다. 조절한 기록이 없으면 '이 날까지 쓰세요'를 대신 쓴다."""
+    if row["remaining_pct"] is not None and row["remaining_set_on"] and row["opened_on"]:
+        set_on, opened = date.fromisoformat(row["remaining_set_on"]), date.fromisoformat(row["opened_on"])
+        days, used = (set_on - opened).days, 100 - row["remaining_pct"]
+        if days > 0 and used > 0:
+            per_day = used / days
+            return set_on + timedelta(days=round(row["remaining_pct"] / per_day))
+    return use_by
+
+
+def load_owned(conn, profile_id: int) -> list[dict]:
+    """프로필의 보유 제품을 비교·표시에 필요한 내용과 함께 읽는다(선반과 확인하기가 함께 쓴다)."""
+    today = date.today()
+    tags = load_tags(conn)
+    rows = conn.execute(
+        "SELECT p.*, c.name AS category FROM product p JOIN category c ON c.id = p.category_id"
+        " WHERE p.profile_id = ? ORDER BY c.id, p.id", (profile_id,)).fetchall()
+    result = []
+    for r in rows:
+        items = [dict(x) for x in conn.execute(
+            "SELECT position, raw_name, ingredient_id, below_1pct FROM product_ingredient WHERE product_id = ?"
+            " ORDER BY position", (r["id"],))]
+        profile = effect_profile(items, tags)
+        dl = deadlines(r["opened_on"], r["expires_on"], r["pao_months"])
+        remaining, estimated = estimate_remaining(r, today, dl["use_by"])
+        days_left = (dl["use_by"] - today).days if dl["use_by"] else None
+        empty_on = expected_empty(r, dl["use_by"])
+        result.append({
+            "id": r["id"], "name": r["name"], "brand": r["brand"], "category": r["category"],
+            "container": r["container"], "price": r["price"], "volume": r["volume"],
+            "opened_on": r["opened_on"], "expires_on": r["expires_on"], "pao_months": r["pao_months"],
+            "after_open": dl["after_open"].isoformat() if dl["after_open"] else None,
+            "use_by": dl["use_by"].isoformat() if dl["use_by"] else None,
+            "empty_on": empty_on.isoformat() if empty_on else None,
+            "skin_use": r["skin_use"], "skin_label": SKIN_USES.get(r["skin_use"], ""),
+            "season": r["season"], "season_label": SEASONS.get(r["season"], ""),
+            "time_of_day": r["time_of_day"], "time_label": TIMES.get(r["time_of_day"], ""),
+            "situations": _split(r["situations"]),
+            "main_effect": main_effect(profile), "effects": _sorted_effects(profile)[:3],
+            "remaining": remaining, "remaining_estimated": estimated,
+            "days_left": days_left,
+            "expiry_soon": days_left is not None and days_left <= config.EXPIRY_SOON_DAYS,
+            "items": items,
+        })
+    return result
+
+
 @router.get("/profiles/{profile_id}/products")
 def list_products(profile_id: int):
-    """선반에 그릴 제품 목록. 주력 효능(액체 색), 남은 양, 사용 기한까지 남은 날을 함께 준다."""
-    today = date.today()
+    """선반에 그릴 제품 목록. 주력 효능(액체 색), 남은 양, 기한, 예상 소진일을 함께 준다."""
     with connect() as conn:
-        tags = load_tags(conn)
-        rows = conn.execute(
-            "SELECT p.*, c.name AS category FROM product p JOIN category c ON c.id = p.category_id"
-            " WHERE p.profile_id = ? ORDER BY c.id, p.id", (profile_id,)).fetchall()
-        result = []
-        for r in rows:
-            items = [dict(x) for x in conn.execute(
-                "SELECT position, ingredient_id, below_1pct FROM product_ingredient WHERE product_id = ? ORDER BY position",
-                (r["id"],))]
-            profile = effect_profile(items, tags)
-            dl = deadlines(r["opened_on"], r["expires_on"], r["pao_months"])
-            remaining, estimated = estimate_remaining(r, today, dl["use_by"])
-            days_left = (dl["use_by"] - today).days if dl["use_by"] else None
-            result.append({
-                "id": r["id"], "name": r["name"], "brand": r["brand"], "category": r["category"],
-                "container": r["container"], "price": r["price"], "volume": r["volume"],
-                "opened_on": r["opened_on"], "expires_on": r["expires_on"], "pao_months": r["pao_months"],
-                "after_open": dl["after_open"].isoformat() if dl["after_open"] else None,
-                "use_by": dl["use_by"].isoformat() if dl["use_by"] else None,
-                "skin_use": r["skin_use"], "skin_label": SKIN_USES.get(r["skin_use"], ""),
-                "season": r["season"], "season_label": SEASONS.get(r["season"], ""),
-                "time_of_day": r["time_of_day"], "time_label": TIMES.get(r["time_of_day"], ""),
-                "situations": _split(r["situations"]),
-                "main_effect": main_effect(profile), "effects": _sorted_effects(profile)[:3],
-                "remaining": remaining, "remaining_estimated": estimated,
-                "days_left": days_left,
-                "expiry_soon": days_left is not None and days_left <= config.EXPIRY_SOON_DAYS,
-            })
-    return result
+        products = load_owned(conn, profile_id)
+    for p in products:
+        del p["items"]  # 선반에는 성분 목록이 필요 없다
+    return products
 
 
 class Remaining(BaseModel):

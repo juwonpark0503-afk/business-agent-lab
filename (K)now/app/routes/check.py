@@ -1,0 +1,285 @@
+"""확인하기 API: 사려는 제품을 내 선반과 비교해 No / Know / Now로 판정하고, 결정(안 사기로 함 / 샀어요)을 기록한다.
+
+계산은 app/core/overlap.py(순수 함수), 기준값은 app/core/config.py에 있다.
+"""
+import json
+from datetime import date
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel
+
+from app.core import config, overlap
+from app.core.dictionary import analyze
+from app.core.parser import labeled_percent
+from app.db import connect, load_lookup, load_tags
+from app.routes.products import (SEASONS, SKIN_USES, TIMES, NewProduct, _save, load_owned, recommend_use)
+
+router = APIRouter(prefix="/api")
+
+SENTENCES = {  # 명세: 판정에 따라 켜지는 글자와 문장
+    "No": "이미 가진 제품과 용도가 겹쳐요",
+    "Know": "일부 겹쳐요. 차이를 알고 사세요",
+    "Now": "선반에 없는 용도예요",
+}
+
+
+class CheckInput(BaseModel):
+    name: str
+    price: int | None = None
+    category: str
+    raw_ingredients: str
+
+
+def _month_phrase(d: date) -> str:
+    """날짜를 '2월 중순'처럼 말한다(명세 예: "2월 중순쯤 바닥나요")."""
+    part = "초" if d.day <= 10 else ("중순" if d.day <= 20 else "말")
+    return f"{d.month}월 {part}" if part != "초" else f"{d.month}월 초"
+
+
+def _won(n: int) -> str:
+    """금액을 '18만 원'처럼 읽기 쉽게(만 원 단위로 떨어질 때). 아니면 '25,500원'."""
+    if n >= 10000 and n % 10000 == 0:
+        return f"{n // 10000}만 원"
+    return f"{n:,}원"
+
+
+def josa(word: str, pair: str) -> str:
+    """받침에 따라 조사를 붙인다. pair 예: "와/과", "은/는", "이/가", "을/를"
+    한글로 끝나지 않으면(영문·숫자) 받침 없는 쪽을 쓴다."""
+    last = word.rstrip()[-1:] if word.strip() else ""
+    has = "가" <= last <= "힣" and (ord(last) - 0xAC00) % 28 != 0
+    # 조사마다 (받침 없을 때, 받침 있을 때)
+    table = {"와/과": ("와", "과"), "은/는": ("는", "은"), "이/가": ("가", "이"), "을/를": ("를", "을")}
+    without, with_ = table[pair]
+    return word + (with_ if has else without)
+
+
+def _display_items(items: list[dict], names: dict[int, str], tags: dict) -> list[dict]:
+    """성분 겹쳐보기에 쓸 성분 목록: 이름, 가중치, 1% 이하 여부, 자극 주의·향료 표시."""
+    out = []
+    for it in items:
+        t = tags.get(it["ingredient_id"], {}) if it["ingredient_id"] is not None else {}
+        out.append({
+            "position": it["position"], "name": it["raw_name"],
+            "key": overlap.ingredient_key(it),
+            "weight": overlap.weight(it["position"], it["below_1pct"]),
+            "below_1pct": bool(it["below_1pct"]),
+            "irritant": "자극 주의" in t.get("특성", []),
+            "fragrance": "향료" in t.get("특성", []),
+            "known": it["ingredient_id"] is not None,
+        })
+    return out
+
+
+def _amounts(items: list[dict], conc: dict[int, float]) -> dict[str, float]:
+    """성분별로 아는 함량(%): 직접 입력한 농도, 없으면 성분표 괄호에 적힌 함량."""
+    out = {}
+    for it in items:
+        pct = conc.get(it["ingredient_id"]) if it["ingredient_id"] is not None else None
+        if pct is None:
+            pct = labeled_percent(it["raw_name"])
+        if pct is not None:
+            out[overlap.ingredient_key(it)] = pct
+    return out
+
+
+def _fmt_pct(p: float) -> str:
+    return f"{p:g}%" if p >= 0.01 else f"{p * 10000:g}ppm"
+
+
+@router.post("/profiles/{profile_id}/check")
+def check(profile_id: int, body: CheckInput):
+    name = body.name.strip()
+    if not name:
+        raise HTTPException(400, "제품명을 입력해 주세요.")
+    with connect() as conn:
+        if not conn.execute("SELECT 1 FROM profile WHERE id = ?", (profile_id,)).fetchone():
+            raise HTTPException(404, "프로필을 찾지 못했어요.")
+        cat = conn.execute("SELECT id FROM category WHERE name = ?", (body.category,)).fetchone()
+        if not cat:
+            raise HTTPException(400, "카테고리를 골라 주세요.")
+        lookup, preservatives = load_lookup(conn)
+        tags = load_tags(conn)
+        names = {r["id"]: r["name_ko"] for r in conn.execute("SELECT id, name_ko FROM ingredient")}
+        items = analyze(body.raw_ingredients, lookup, preservatives)
+        if not items:
+            raise HTTPException(400, "전성분을 읽지 못했어요. 쉼표로 구분된 성분 목록을 붙여넣어 주세요.")
+
+        # 사려는 제품: 쓰는 시기는 전성분으로 추천한 값을 쓴다(사용자 결정 3A)
+        use = recommend_use(conn, items, tags)
+        profile = overlap.effect_profile(items, tags)
+        new_main = overlap.main_effect(profile)
+        new = {"items": items, "category": body.category, "skin_use": use["skin_use"], "tags_of": tags}
+
+        # 내 선반의 제품 하나하나와 비교
+        owned = load_owned(conn, profile_id)
+        comparisons = []
+        for p in owned:
+            c = overlap.compare(new, {"items": p["items"], "category": p["category"], "skin_use": p["skin_use"]})
+            comparisons.append((p, c))
+        # 가장 강한 판정, 그 안에서 가장 비슷한 제품
+        comparisons.sort(key=lambda pc: (overlap.VERDICT_ORDER[pc[1]["verdict"]], pc[1]["similarity"]), reverse=True)
+        result = comparisons[0][1]["verdict"] if comparisons else "Now"
+        closest, closest_cmp = comparisons[0] if comparisons else (None, None)
+
+        # 요약 문장: "용도 중복: 수분 제품 2개 보유 중, ○○와 유사도 78%" (같은 제품이라고 단정하지 않는다)
+        same_main = [p for p in owned if new_main and p["main_effect"] == new_main]
+        summary = []
+        if new_main and same_main:
+            summary.append(f"용도 중복: {new_main} 제품 {len(same_main)}개 보유 중")
+        elif new_main:
+            summary.append(f"선반에 {new_main} 제품은 없어요")
+        if closest:
+            label = f"{closest['brand']} {closest['name']}" if closest["brand"] else closest["name"]
+            summary.append(f"{josa(label, '와/과')} 유사도 {round(closest_cmp['similarity'] * 100)}%")
+
+        # 농도 차이: 두 제품 모두 함량을 아는 겹친 성분만(명세: 농도를 아는 경우에만)
+        conc_diffs = []
+        if closest:
+            conc = {r["ingredient_id"]: r["percent"] for r in conn.execute(
+                "SELECT ingredient_id, percent FROM product_concentration WHERE product_id = ?", (closest["id"],))}
+            a, b = _amounts(items, {}), _amounts(closest["items"], conc)
+            for s in closest_cmp["shared"]:
+                if s["key"] in a and s["key"] in b:
+                    nm = next(it["raw_name"] for it in items if overlap.ingredient_key(it) == s["key"])
+                    nm = names.get(int(s["key"][3:]), nm) if s["key"].startswith("id:") else nm
+                    conc_diffs.append(f"{nm}: 사려는 제품 {_fmt_pct(a[s['key']])} · 보유 제품 {_fmt_pct(b[s['key']])}")
+
+        # 살 시점(명세 기능 7): No일 때, 겹치는 보유 제품들의 예상 소진일 중 가장 늦은 날
+        revisit = None
+        if result == "No":
+            overlapping = [p for p, c in comparisons if c["verdict"] == "No"]
+            dates = [p["empty_on"] for p in overlapping]
+            what = f"지금 가진 {new_main} 제품" if new_main else "겹치는 제품"
+            if all(dates):
+                last = max(date.fromisoformat(d) for d in dates)
+                revisit = {"date": last.isoformat(),
+                           "text": f"{josa(what, '은/는')} {_month_phrase(last)}쯤 바닥나요. 그때 다시 확인하세요."}
+            else:
+                unknown = [p["name"] for p, d in zip(overlapping, dates) if not d]
+                revisit = {"date": None,
+                           "text": f"{josa(', '.join(unknown), '이/가')} 언제 바닥날지 몰라요. 병을 눌러 개봉일과 남은 양을 넣어 주세요."}
+
+        # 효능별 묶인 돈(명세 기능 8): 제품 가격을 주력 효능에 귀속
+        money = None
+        if new_main:
+            priced = [p for p in same_main if p["price"] is not None]
+            before = sum(p["price"] for p in priced)
+            missing = len(same_main) - len(priced)
+            if body.price is not None:
+                text = f"이 제품을 사면 {new_main}에 묶인 돈이 {_won(before)}에서 {josa(_won(before + body.price), '이/가')} 돼요."
+            else:
+                text = f"지금 {new_main}에 묶인 돈은 {_won(before)}이에요. 가격을 넣으면 사고 난 뒤 금액도 알려드려요."
+            if missing:
+                text += f" (가격을 모르는 제품 {missing}개는 빼고 셌어요)"
+            money = {"effect": new_main, "before": before, "after": before + (body.price or 0), "text": text}
+
+        # 친구 선반(명세: 다른 프로필이 같거나 비슷한 제품을 갖고 있으면 함께 알려준다)
+        friends = []
+        for f in conn.execute("SELECT id, name FROM profile WHERE id != ?", (profile_id,)).fetchall():
+            best = None
+            for p in load_owned(conn, f["id"]):
+                c = overlap.compare(new, {"items": p["items"], "category": p["category"], "skin_use": p["skin_use"]})
+                if c["similarity"] >= config.FRIEND_SIMILAR and (best is None or c["similarity"] > best[1]):
+                    best = (p, c["similarity"])
+            if best:
+                friends.append({"profile": f["name"], "product": best[0]["name"], "similarity": round(best[1] * 100)})
+
+        # 선반 한 단: 가장 비슷한 제품과 같은 용도 묶음의 보유 제품들(사려는 제품을 그 옆에 세운다)
+        shelf_row = []
+        if closest:
+            shelf_row = [{k: p[k] for k in ("id", "name", "brand", "category", "container", "main_effect", "remaining")}
+                         for p in owned if overlap.same_purpose(p["category"], closest["category"])]
+
+        detail = {
+            "summary": summary,
+            "scores": ({"ingredient": round(closest_cmp["ingredient_score"] * 100),
+                        "effect": round(closest_cmp["effect_score"] * 100)} if closest else None),
+            "shared": [s["key"] for s in closest_cmp["shared"]] if closest else [],
+            "use": use, "main_effect": new_main,
+            "revisit": revisit, "money": money, "friends": friends, "conc_diffs": conc_diffs,
+        }
+        check_id = conn.execute(
+            "INSERT INTO check_result (profile_id, checked_on, product_name, category_id, price, raw_ingredients,"
+            " verdict, similarity, closest_product_id, detail_json) VALUES (?,?,?,?,?,?,?,?,?,?)",
+            (profile_id, date.today().isoformat(), name, cat["id"], body.price, body.raw_ingredients, result,
+             closest_cmp["similarity"] if closest else None, closest["id"] if closest else None,
+             json.dumps(detail, ensure_ascii=False))).lastrowid
+        conn.commit()
+
+    return {
+        "id": check_id, "verdict": result, "sentence": SENTENCES[result], **detail,
+        "use_labels": {"skin_use": SKIN_USES[use["skin_use"]], "season": SEASONS[use["season"]],
+                       "time_of_day": TIMES[use["time_of_day"]], "situations": use["situations"]},
+        "new": {"name": name, "category": body.category, "price": body.price, "main_effect": new_main,
+                "effects": [{"name": e, "weight": w} for e, w in sorted(profile.items(), key=lambda x: -x[1])][:3],
+                "items": _display_items(items, names, tags)},
+        "closest": ({"id": closest["id"], "name": closest["name"], "brand": closest["brand"],
+                     "category": closest["category"], "main_effect": closest["main_effect"],
+                     "items": _display_items(closest["items"], names, tags)} if closest else None),
+        "shelf_row": shelf_row,
+        "shared_weights": {s["key"]: s["weight_new"] + s["weight_owned"] for s in closest_cmp["shared"]} if closest else {},
+    }
+
+
+class Decision(BaseModel):
+    decision: str  # "안 사기로 함" 또는 "샀어요"
+
+
+@router.post("/checks/{check_id}/decision")
+def decide(check_id: int, body: Decision):
+    """확인 후 결정을 장부에 남긴다.
+    - 안 사기로 함: 장부에 '참음', 다시 볼 날짜가 있으면 저장(선반 위 '다시 볼 때가 된 제품')
+    - 샀어요: 선반에 올리고 장부에 '들임'
+    """
+    if body.decision not in ("안 사기로 함", "샀어요"):
+        raise HTTPException(400, "'안 사기로 함' 또는 '샀어요'를 골라 주세요.")
+    with connect() as conn:
+        c = conn.execute("SELECT cr.*, cat.name AS category FROM check_result cr"
+                         " LEFT JOIN category cat ON cat.id = cr.category_id WHERE cr.id = ?", (check_id,)).fetchone()
+        if not c:
+            raise HTTPException(404, "확인 기록을 찾지 못했어요. 다시 확인해 주세요.")
+        if c["decision"]:
+            raise HTTPException(409, f"이미 '{c['decision']}'(으)로 기록했어요.")
+        detail = json.loads(c["detail_json"])
+        today = date.today().isoformat()
+        product_id = None
+        if body.decision == "안 사기로 함":
+            revisit_on = (detail.get("revisit") or {}).get("date")
+            conn.execute("UPDATE check_result SET decision = ?, revisit_on = ? WHERE id = ?",
+                         (body.decision, revisit_on, check_id))
+            conn.execute("INSERT INTO ledger_entry (profile_id, entry_on, kind, product_name, amount, check_id)"
+                         " VALUES (?,?,?,?,?,?)", (c["profile_id"], today, "참음", c["product_name"], c["price"] or 0, check_id))
+        else:
+            use = detail["use"]
+            product_id = _save(conn, c["profile_id"], NewProduct(
+                category=c["category"], name=c["product_name"], price=c["price"], raw_ingredients=c["raw_ingredients"],
+                skin_use=use["skin_use"], season=use["season"], time_of_day=use["time_of_day"],
+                situations=use["situations"]))
+            conn.execute("UPDATE check_result SET decision = ? WHERE id = ?", (body.decision, check_id))
+            conn.execute("INSERT INTO ledger_entry (profile_id, entry_on, kind, product_name, amount, product_id, check_id)"
+                         " VALUES (?,?,?,?,?,?,?)",
+                         (c["profile_id"], today, "들임", c["product_name"], c["price"] or 0, product_id, check_id))
+        conn.commit()
+    return {"ok": True, "product_id": product_id}
+
+
+@router.get("/profiles/{profile_id}/revisits")
+def revisits(profile_id: int):
+    """다시 볼 때가 된 제품: '안 사기로 함'을 고르고, 다시 볼 날짜가 오늘이거나 지난 것."""
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT cr.id, cr.product_name, cr.price, cr.revisit_on, cr.raw_ingredients, cat.name AS category"
+            " FROM check_result cr LEFT JOIN category cat ON cat.id = cr.category_id"
+            " WHERE cr.profile_id = ? AND cr.decision = '안 사기로 함' AND cr.revisit_on IS NOT NULL"
+            " AND cr.revisit_on <= ? ORDER BY cr.revisit_on", (profile_id, date.today().isoformat())).fetchall()
+    return [dict(r) for r in rows]
+
+
+@router.post("/checks/{check_id}/revisited")
+def revisited(check_id: int):
+    """다시 확인했으면 '다시 볼 때가 된 제품'에서 내린다(새 확인 기록이 따로 생긴다)."""
+    with connect() as conn:
+        conn.execute("UPDATE check_result SET revisit_on = NULL WHERE id = ?", (check_id,))
+        conn.commit()
+    return {"ok": True}

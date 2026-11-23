@@ -17,7 +17,8 @@ TAGS = {
 
 def items(*ids, line_after=None):
     """성분 id 순서로 전성분 목록을 만든다. line_after 위치 뒤는 1% 이하로 표시."""
-    return [{"position": i, "ingredient_id": x, "below_1pct": line_after is not None and i > line_after}
+    return [{"position": i, "ingredient_id": x, "below_1pct": line_after is not None and i > line_after,
+             "raw_name": f"없는성분{i}"}
             for i, x in enumerate(ids, start=1)]
 
 
@@ -77,3 +78,58 @@ def test_상황_추천():
     # 자극 주의 성분이 많이 들어 있으면 '예민할 때'로 추천하지 않는다
     assert "예민할 때" not in recommend_situations(items(11, 10), MORE)
     assert recommend_situations(items(None), MORE) == []
+
+
+# ---------------- 두 제품 비교 (6단계) ----------------
+from app.core.overlap import (compare, effect_score, ingredient_key, ingredient_score, ingredient_weights,
+                              same_purpose, verdict)
+
+
+def product(*ids, category="세럼", skin="all", line_after=None):
+    return {"items": items(*ids, line_after=line_after), "category": category, "skin_use": skin, "tags_of": MORE}
+
+
+def test_성분_점수():
+    a = ingredient_weights(items(1, 2, 3))
+    assert ingredient_score(a, a) == 1.0                      # 같은 제품
+    assert ingredient_score(a, ingredient_weights(items(5, 6))) == 0.0  # 겹치는 성분 없음
+    # 같은 성분이어도 한쪽에서 뒤쪽(가중치 작음)이면 앞쪽끼리 겹칠 때보다 점수가 낮다
+    front = ingredient_score(a, ingredient_weights(items(1, 5, 6)))
+    back = ingredient_score(a, ingredient_weights(items(5, 6, *[None] * 10, 1)))
+    assert 0 < back < front < 1
+
+
+def test_사전에_없는_성분도_이름이_같으면_겹친다():
+    x = {"position": 1, "ingredient_id": None, "below_1pct": False, "raw_name": "다시마추출물(10ppm)"}
+    y = {"position": 1, "ingredient_id": None, "below_1pct": False, "raw_name": "다시마 추출물"}
+    assert ingredient_key(x) == ingredient_key(y)
+
+
+def test_효능_점수():
+    assert abs(effect_score({"수분": 3}, {"수분": 9}) - 1.0) < 1e-9   # 비율이 같으면 1
+    assert effect_score({"수분": 3}, {"진정": 3}) == 0.0
+    assert effect_score({}, {"수분": 1}) == 0.0
+    assert 0 < effect_score({"수분": 3, "진정": 1}, {"수분": 1, "진정": 3}) < 1
+
+
+def test_용도_묶음():
+    assert same_purpose("세럼", "앰플") and same_purpose("에센스", "세럼")
+    assert not same_purpose("세럼", "크림")
+
+
+def test_판정_규칙():
+    high, mid, low = config.NO_THRESHOLD, (config.NO_THRESHOLD + config.KNOW_THRESHOLD) / 2, config.KNOW_THRESHOLD / 2
+    assert verdict(high, True, True, True) == "No"
+    assert verdict(high, False, True, True) == "Know"   # 용도가 다르면 No가 아님(세럼과 크림)
+    assert verdict(high, True, False, True) == "Know"   # 쓰는 시기가 다르면 No가 아님(겨울 크림과 여름 크림)
+    assert verdict(mid, True, True, False) == "Know"
+    assert verdict(low, True, False, True) == "Know"    # 주력 효능은 같지만 쓰는 시기가 다름
+    assert verdict(low, True, True, False) == "Now"
+
+
+def test_같은_제품은_No_다른_용도는_Now():
+    same = compare(product(1, 2, 4), product(1, 2, 4, category="앰플"))
+    assert same["similarity"] == 1.0 and same["verdict"] == "No"
+    assert [s["key"] for s in same["shared"]][:1] == ["id:1"]
+    other = compare(product(5, 4), product(6, 7, category="크림", skin="dry"))
+    assert other["verdict"] == "Now"
