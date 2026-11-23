@@ -62,7 +62,7 @@
     {"ko": "리놀레익애씨드", "en": "Linoleic Acid", "aka": ["리놀레산"], "tags": ["장벽"], "src": "초안"},
     {"ko": "스테아릭애씨드", "en": "Stearic Acid", "aka": ["스테아르산"], "tags": ["보습", "유분·밀폐"], "src": "초안"},
     {"ko": "팔미틱애씨드", "en": "Palmitic Acid", "aka": ["팔미트산"], "tags": ["보습", "유분·밀폐"], "src": "초안"},
-    {"ko": "스쿠알란", "en": "Squalane", "aka": [], "tags": ["보습", "장벽", "유분·밀폐"], "src": "초안"},
+    {"ko": "스쿠알란", "en": "Squalane", "aka": ["식물성스쿠알란", "식물성 스쿠알란"], "tags": ["보습", "장벽", "유분·밀폐"], "src": "초안"},
     {"ko": "하이드로제네이티드레시틴", "en": "Hydrogenated Lecithin", "aka": ["수소첨가레시틴"], "tags": ["장벽"], "src": "초안"},
     {"ko": "레시틴", "en": "Lecithin", "aka": [], "tags": ["장벽"], "src": "초안"},
     {"ko": "엑토인", "en": "Ectoin", "aka": [], "tags": ["진정", "수분", "장벽"], "src": "초안"},
@@ -87,7 +87,7 @@
     {"ko": "티트리잎추출물", "en": "Melaleuca Alternifolia Leaf Extract", "aka": ["티트리추출물"], "tags": ["트러블", "진정"], "src": "초안"},
     {"ko": "프로폴리스추출물", "en": "Propolis Extract", "aka": ["프로폴리스"], "tags": ["진정", "트러블", "항산화"], "src": "검토"},
     {"ko": "쇠비름추출물", "en": "Portulaca Oleracea Extract", "aka": ["마치현추출물"], "tags": ["진정"], "src": "초안"},
-    {"ko": "위치하젤추출물", "en": "Hamamelis Virginiana (Witch Hazel) Extract", "aka": ["하마멜리스추출물", "하마멜리스버지니아나추출물"], "tags": ["피지·모공", "진정"], "src": "초안"},
+    {"ko": "위치하젤추출물", "en": "Hamamelis Virginiana (Witch Hazel) Extract", "aka": ["하마멜리스추출물", "하마멜리스버지니아나추출물", "버지니아풍년화추출물", "Hamamelis Virginiana Extract"], "tags": ["피지·모공", "진정"], "src": "초안"},
     {"ko": "소듐구아이아줄렌설포네이트", "en": "Sodium Guaiazulene Sulfonate", "aka": ["구아이아줄렌", "아줄렌"], "tags": ["진정"], "src": "초안"},
     {"ko": "귀리커넬추출물", "en": "Avena Sativa (Oat) Kernel Extract", "aka": ["귀리추출물", "오트추출물"], "tags": ["진정", "수분"], "src": "초안"},
     {"ko": "카렌듈라꽃추출물", "en": "Calendula Officinalis Flower Extract", "aka": ["금잔화추출물", "카렌듈라추출물"], "tags": ["진정"], "src": "초안"},
@@ -271,6 +271,10 @@
     {"ko": "벤질글라이콜", "en": "Benzyl Glycol", "aka": [], "tags": [], "src": "검토"},
     {"ko": "하이드롤라이즈드글라이코사미노글리칸", "en": "Hydrolyzed Glycosaminoglycans", "aka": [], "tags": ["수분"], "src": "검토"},
     {"ko": "올레일알코올", "en": "Oleyl Alcohol", "aka": [], "tags": ["보습", "유분·밀폐"], "src": "검토"},
-    {"ko": "하이드록시프로필트라이모늄하이알루로네이트", "en": "Hydroxypropyltrimonium Hyaluronate", "aka": [], "tags": ["수분"], "src": "검토"}
+    {"ko": "하이드록시프로필트라이모늄하이알루로네이트", "en": "Hydroxypropyltrimonium Hyaluronate", "aka": [], "tags": ["수분"], "src": "검토"},
+    {"ko": "다시마추출물", "en": "Laminaria Japonica Extract", "aka": [], "tags": ["수분"], "src": "검토"},
+    {"ko": "한련초잎추출물", "en": "Eclipta Prostrata Leaf Extract", "aka": ["한련초추출물"], "tags": ["항산화"], "src": "검토", "unsure": true},
+    {"ko": "프룩토올리고사카라이드", "en": "Fructooligosaccharides", "aka": [], "tags": ["수분"], "src": "검토"},
+    {"ko": "포타슘하이알루로네이트", "en": "Potassium Hyaluronate", "aka": [], "tags": ["수분"], "src": "검토"}
   ]
 }
