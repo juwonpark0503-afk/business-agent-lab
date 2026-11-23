@@ -31,5 +31,15 @@ def health():
     return {"ok": True, "categories": categories, "tag_count": tags}
 
 
+@app.middleware("http")
+async def no_stale_files(request, call_next):
+    """화면 파일(html/js/css)을 브라우저가 옛 버전으로 계속 쓰지 않게, 매번 바뀌었는지 확인하게 한다.
+    (바뀌지 않았으면 304로 짧게 끝나므로 느려지지 않는다.)"""
+    response = await call_next(request)
+    if not request.url.path.startswith("/api"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
 # 정적 파일은 맨 마지막에 마운트해야 /api 경로를 가리지 않는다.
 app.mount("/", StaticFiles(directory=STATIC, html=True), name="static")
