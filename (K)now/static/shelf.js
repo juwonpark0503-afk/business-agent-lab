@@ -48,8 +48,8 @@ function bottleButton(p) {
   const svg = bottleSVG(shapeKey(p.category, p.container), effectColor(p.main_effect), p.remaining);
   // 사용 기한이 3개월 이내면 병 아래에 남은 날짜를 적는다
   const soon = p.expiry_soon ? `<span class="soon">${p.days_left < 0 ? "기한 지남" : p.days_left + "일 남음"}</span>` : "";
-  return `<button class="bottle-btn" data-id="${p.id}" aria-label="${esc(p.name)}, ${esc(p.main_effect ?? "효능 모름")}">
-    ${svg}<span class="bottle-text"><span class="bottle-name">${esc(p.name)}</span>${soon}</span></button>`;
+  return `<button class="bottle-btn" data-id="${p.id}" aria-label="${esc((p.brand ? p.brand + " " : "") + p.name)}, ${esc(p.main_effect ?? "효능 모름")}">
+    ${svg}<span class="bottle-text">${p.brand ? `<span class="bottle-brand">${esc(p.brand)}</span>` : ""}<span class="bottle-name">${esc(p.name)}</span>${soon}</span></button>`;
 }
 
 $("shelf").addEventListener("click", (e) => {
