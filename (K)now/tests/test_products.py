@@ -94,3 +94,31 @@ def test_정보_고치기(tmp_path, monkeypatch):
         future = (date.today() + timedelta(days=3)).isoformat()
         r = c.put(f"/api/products/{prod}", json={**body, "opened_on": future})
         assert r.status_code == 400 and "비워" in r.json()["detail"]
+
+
+def test_피부_기록과_휴면_잠자는_자산(tmp_path, monkeypatch):
+    import sqlite3
+    import app.db as db
+    with client(tmp_path, monkeypatch) as c:
+        pid = c.post("/api/profiles", json={"name": "나"}).json()["id"]
+        assert c.get(f"/api/profiles/{pid}/skin").json() is None
+        base = {"category": "크림", "raw_ingredients": SERUM, "season": "winter", "time_of_day": "both"}
+        c.post(f"/api/profiles/{pid}/products", json={**base, "name": "리치 크림", "skin_use": "very_dry"})
+        c.post(f"/api/profiles/{pid}/products", json={**base, "name": "아무 크림", "skin_use": "all"})
+        # 피부 기록 전: 휴면 없음. 미개봉은 올린 날(오늘) 기준이라 잠자는 자산도 아님
+        assert not any(p["dormant"] or p["asleep"] for p in c.get(f"/api/profiles/{pid}/products").json())
+
+        assert c.post(f"/api/profiles/{pid}/skin", json={"skin_type": "중성"}).status_code == 400
+        c.post(f"/api/profiles/{pid}/skin", json={"skin_type": "건성"})
+        c.post(f"/api/profiles/{pid}/skin", json={"skin_type": "지성"})  # 같은 날 다시 고르면 바뀜
+        assert c.get(f"/api/profiles/{pid}/skin").json()["skin_type"] == "지성"
+        with sqlite3.connect(db.DB_PATH) as conn:
+            assert conn.execute("SELECT COUNT(*) FROM skin_record").fetchone()[0] == 1
+            # 7개월 전에 올리고 손대지 않은 제품으로 만든다
+            old = (date.today() - timedelta(days=215)).isoformat()
+            conn.execute("UPDATE product SET created_on = ?", (old,))
+        rich, plain = c.get(f"/api/profiles/{pid}/products").json()
+        assert rich["dormant"] and not rich["asleep"]          # 지성에 '아주 건조할 때' -> 휴면(잠자는 자산에서 제외)
+        assert not plain["dormant"] and plain["asleep"]
+        c.patch(f"/api/products/{plain['id']}/remaining", json={"pct": 80})  # 남은 양을 바꾸면 깨어남
+        assert not c.get(f"/api/profiles/{pid}/products").json()[1]["asleep"]

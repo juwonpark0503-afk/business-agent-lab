@@ -1,14 +1,17 @@
 """중복도 계산 모듈. DB·웹을 모르는 순수 함수만 둔다(단위 테스트를 쉽게 하기 위해).
 
-- 선반에 쓰는 것: 성분 가중치, 효능 분포, 주력 효능, 쓰는 시기 추천(피부 상태·계절·하루 중·상황)
+- 선반에 쓰는 것: 성분 가중치, 효능 분포, 주력 효능, 쓰는 시기 추천(피부 상태·계절·하루 중·상황),
+  휴면 중·잠자는 자산 판단
 - 확인하기에 쓰는 것: 두 제품의 성분 점수, 효능 점수, 유사도, No/Know/Now 판정
 
 성분 목록(items)은 app/core/dictionary.analyze()가 돌려주는 모양이다:
     [{"position": 1, "ingredient_id": 3 또는 None, "below_1pct": False}, ...]
 태그 표(tags_of)는 {성분 id: {"효능": [...], "특성": [...]}} 모양이다.
 """
+import calendar
 import math
 import re
+from datetime import date
 
 from app.core import config
 from app.core.parser import normalize
@@ -109,6 +112,27 @@ def recommend_situations(items: list[dict], tags_of: dict[int, dict]) -> list[st
 
 
 # ---------------- 두 제품 비교 ----------------
+
+def is_dormant(skin_use: str | None, skin_type: str | None) -> bool:
+    """휴면 중인지(명세 기능 5): 가장 최근 피부 기록과 제품의 '피부 상태'가 안 맞으면 휴면.
+    예: 지성 기록인데 '아주 건조할 때' 제품. 피부 기록이 없으면 판단하지 않는다(휴면 아님)."""
+    return skin_type is not None and skin_use in config.DORMANT_SKIN_USES.get(skin_type, ())
+
+
+def is_asleep(last_touched: date | None, today: date, dormant: bool) -> bool:
+    """잠자는 자산인지: 마지막으로 손댄 날부터 ASLEEP_MONTHS개월이 지났으면.
+    휴면 중인 제품은 철이 아니라 안 쓰는 것이므로 빼고 본다(명세 기능 6)."""
+    if dormant or last_touched is None:
+        return False
+    return last_touched <= _months_before(today, config.ASLEEP_MONTHS)
+
+
+def _months_before(d: date, months: int) -> date:
+    """d에서 months개월 전 날짜(그 달에 같은 날이 없으면 그 달 마지막 날)."""
+    y, m = divmod(d.year * 12 + d.month - 1 - months, 12)
+    last = calendar.monthrange(y, m + 1)[1]
+    return date(y, m + 1, min(d.day, last))
+
 
 def ingredient_key(it: dict) -> str:
     """성분을 비교할 때 쓰는 열쇠. 사전에 있으면 성분 id, 없으면(미분류) 괄호를 뺀 이름을 정리한 것.

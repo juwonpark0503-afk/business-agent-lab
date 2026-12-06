@@ -1,4 +1,6 @@
-"""프로필 API: 목록 보기, 만들기. 비밀번호 없는 프로필이다."""
+"""프로필 API: 목록 보기, 만들기, 피부 상태 기록, 내보내기·가져오기. 비밀번호 없는 프로필이다."""
+from datetime import date
+
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
@@ -30,12 +32,48 @@ def create_profile(body: NewProfile):
         return {"id": cur.lastrowid, "name": name}
 
 
+# ---- 피부 상태 기록 (명세 기능 5) ----
+# 피부 타입은 계절 따라 바뀌므로 날짜별로 쌓는다. 모든 분석(휴면 판단 등)은 가장 최근 기록을 쓴다.
+SKIN_TYPES = ("건성", "복합성", "지성")
+
+
+class SkinRecord(BaseModel):
+    skin_type: str
+
+
+@router.get("/{profile_id}/skin")
+def get_skin(profile_id: int):
+    """가장 최근 피부 기록. 기록이 없으면 null."""
+    with connect() as conn:
+        r = conn.execute("SELECT recorded_on, skin_type FROM skin_record WHERE profile_id = ?"
+                         " ORDER BY recorded_on DESC, id DESC LIMIT 1", (profile_id,)).fetchone()
+    return dict(r) if r else None
+
+
+@router.post("/{profile_id}/skin")
+def add_skin(profile_id: int, body: SkinRecord):
+    """오늘 피부 상태를 기록한다. 같은 날 다시 고르면 그날 기록을 바꾼다(하루에 하나)."""
+    if body.skin_type not in SKIN_TYPES:
+        raise HTTPException(400, "피부 상태는 건성, 복합성, 지성 중에서 골라 주세요.")
+    today = date.today().isoformat()
+    with connect() as conn:
+        if not conn.execute("SELECT 1 FROM profile WHERE id = ?", (profile_id,)).fetchone():
+            raise HTTPException(404, "프로필을 찾지 못했어요.")
+        cur = conn.execute("UPDATE skin_record SET skin_type = ? WHERE profile_id = ? AND recorded_on = ?",
+                           (body.skin_type, profile_id, today))
+        if cur.rowcount == 0:
+            conn.execute("INSERT INTO skin_record (profile_id, recorded_on, skin_type) VALUES (?,?,?)",
+                         (profile_id, today, body.skin_type))
+        conn.commit()
+    return {"recorded_on": today, "skin_type": body.skin_type}
+
+
 # ---- 내보내기 / 가져오기 (JSON 파일) ----
 # 제품은 카테고리를 id가 아니라 이름으로 저장한다. 다른 컴퓨터의 DB에서도 읽히게 하기 위해서다.
 # 성분 분해(product_ingredient)는 전성분 원문에서 다시 만들 수 있으므로 원문만 담는다.
 PRODUCT_FIELDS = ["name", "brand", "price", "volume", "opened_on", "expires_on", "raw_ingredients",
                   "skin_use", "season", "time_of_day", "situations",
-                  "remaining_pct", "remaining_set_on", "container", "pao_months"]
+                  "remaining_pct", "remaining_set_on", "container", "pao_months", "created_on"]
 # 장부는 제품 id 없이 내용만 담는다(가져온 쪽 DB에서는 id가 달라지므로).
 LEDGER_FIELDS = ["entry_on", "kind", "product_name", "amount"]
 
@@ -79,6 +117,8 @@ def import_profile(data: dict):
             cat = conn.execute("SELECT id FROM category WHERE name = ?", (pr.get("category"),)).fetchone()
             if not cat:
                 raise HTTPException(400, f"카테고리 '{pr.get('category')}'를 알 수 없어요. 파일을 확인해 주세요.")
+            if not pr.get("created_on"):  # 옛 파일: 선반에 올린 날이 없다 -> 가져온 날
+                pr = {**pr, "created_on": date.today().isoformat()}
             conn.execute(
                 "INSERT INTO product (profile_id, category_id, " + ", ".join(PRODUCT_FIELDS) + ") VALUES (?,?," +
                 ",".join("?" * len(PRODUCT_FIELDS)) + ")",

@@ -66,7 +66,8 @@ CREATE TABLE IF NOT EXISTS product (
     season TEXT,                -- 계절: winter / transition / summer / all
     time_of_day TEXT,           -- 하루 중: am / pm / both
     situations TEXT,            -- 상황(쉼표로 여러 개): 예민할 때, 각질 정리할 때, 트러블 날 때         -- 개봉 후 사용기간(개월). 개봉일 + 이 기간과 사용 기한 중 이른 날까지 쓴다
-    container TEXT              -- 병 그림 모양. 크림만 '단지'/'튜브' 중 고름. NULL이면 카테고리 기본 모양
+    container TEXT,             -- 병 그림 모양. 크림만 '단지'/'튜브' 중 고름. NULL이면 카테고리 기본 모양
+    created_on TEXT             -- 선반에 올린 날(미개봉 제품의 '잠자는 자산' 판단에 쓴다)
 );
 CREATE TABLE IF NOT EXISTS product_ingredient (
     product_id INTEGER NOT NULL REFERENCES product(id),
@@ -137,6 +138,7 @@ ADDED_COLUMNS = [
     ("product", "season", "TEXT"),
     ("product", "time_of_day", "TEXT"),
     ("product", "situations", "TEXT"),
+    ("product", "created_on", "TEXT"),
     ("product_ingredient", "below_1pct", "INTEGER NOT NULL DEFAULT 0"),
 ]
 
@@ -156,6 +158,8 @@ def init_db() -> None:
         # 옛 '쓰는 시기'(season_use)를 새 칸으로 옮긴다. 이미 옮긴 제품은 건드리지 않는다.
         conn.execute("UPDATE product SET skin_use = season_use, season = 'all', time_of_day = 'both', situations = ''"
                      " WHERE skin_use IS NULL")
+        # 선반에 올린 날을 모르는 옛 제품은 오늘 올린 것으로 본다(잠자는 자산이 바로 되지 않게).
+        conn.execute("UPDATE product SET created_on = date('now', 'localtime') WHERE created_on IS NULL")
         conn.execute("DROP TABLE IF EXISTS saved_money")  # 장부(ledger_entry)의 '참음'으로 대체됨
         seed = json.loads(SEED_TAGS.read_text(encoding="utf-8"))
         for name in seed["categories"]:

@@ -133,3 +133,27 @@ def test_같은_제품은_No_다른_용도는_Now():
     assert [s["key"] for s in same["shared"]][:1] == ["id:1"]
     other = compare(product(5, 4), product(6, 7, category="크림", skin="dry"))
     assert other["verdict"] == "Now"
+
+
+# ---- 휴면 중·잠자는 자산 (2026-12-06 사용자 결정) ----
+def test_휴면_규칙():
+    from app.core.overlap import is_dormant
+    assert is_dormant("oily", "건성") and not is_dormant("very_dry", "건성")
+    assert is_dormant("very_dry", "복합성") and not is_dormant("dry", "복합성")
+    assert is_dormant("very_dry", "지성") and is_dormant("dry", "지성") and not is_dormant("oily", "지성")
+    # '피부 상관없이'는 언제나, 피부 기록이 없으면 무엇이든 휴면 아님
+    assert not any(is_dormant("all", t) for t in ("건성", "복합성", "지성"))
+    assert not is_dormant("oily", None)
+
+
+def test_잠자는_자산():
+    from datetime import date
+    from app.core import config
+    from app.core.overlap import _months_before, is_asleep
+    today = date(2026, 12, 6)
+    limit = _months_before(today, config.ASLEEP_MONTHS)
+    assert is_asleep(limit, today, dormant=False)
+    assert not is_asleep(date.fromordinal(limit.toordinal() + 1), today, dormant=False)
+    assert not is_asleep(limit, today, dormant=True)  # 휴면 제품은 제외
+    assert not is_asleep(None, today, dormant=False)
+    assert _months_before(date(2026, 8, 31), 6) == date(2026, 2, 28)  # 없는 날은 그 달 마지막 날

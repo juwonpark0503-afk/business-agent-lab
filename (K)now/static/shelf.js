@@ -4,6 +4,8 @@
 const CATEGORY_ORDER = ["세럼", "앰플", "에센스", "크림"];
 let shelfProducts = [];
 let groupBy = "category"; // 선반의 단: "category"(카테고리별) 또는 "effect"(효능별)
+let currentSkin = null;   // 가장 최근 피부 기록 {recorded_on, skin_type} 또는 null
+const SKIN_TYPES = ["건성", "복합성", "지성"];
 
 const won = (n) => (n == null ? "" : n.toLocaleString("ko-KR") + "원");
 const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -18,7 +20,13 @@ function showView(name) {
 // ---- 선반 ----
 async function loadShelf() {
   if (!currentId) return;
-  shelfProducts = await (await fetch(`/api/profiles/${currentId}/products`)).json();
+  const [products, skin] = await Promise.all([
+    fetch(`/api/profiles/${currentId}/products`).then((r) => r.json()),
+    fetch(`/api/profiles/${currentId}/skin`).then((r) => r.json()),
+  ]);
+  shelfProducts = products;
+  currentSkin = skin;
+  renderSkinLine(false);
   renderShelf();
   loadRevisits(); // check.js: 선반 위쪽의 '다시 볼 때가 된 제품'
 }
@@ -46,10 +54,13 @@ function renderShelf() {
 }
 
 function bottleButton(p) {
-  const svg = bottleSVG(shapeKey(p.category, p.container), effectColor(p.main_effect), p.remaining);
+  // 휴면 중이면 흐리게, 잠자는 자산이면 먼지 선
+  const svg = bottleSVG(shapeKey(p.category, p.container), effectColor(p.main_effect), p.remaining,
+    { frosted: p.dormant, dusty: p.asleep });
+  const state = [p.dormant ? "휴면 중" : "", p.asleep ? "6개월 넘게 안 씀" : ""].filter(Boolean).join(", ");
   // 사용 기한이 3개월 이내면 병 아래에 남은 날짜를 적는다
   const soon = p.expiry_soon ? `<span class="soon">${p.days_left < 0 ? "기한 지남" : p.days_left + "일 남음"}</span>` : "";
-  return `<button class="bottle-btn" data-id="${p.id}" aria-label="${esc((p.brand ? p.brand + " " : "") + p.name)}, ${esc(p.main_effect ?? "효능 모름")}">
+  return `<button class="bottle-btn" data-id="${p.id}" aria-label="${esc((p.brand ? p.brand + " " : "") + p.name)}, ${esc(p.main_effect ?? "효능 모름")}${state ? ", " + state : ""}">
     ${svg}<span class="bottle-text">${p.brand ? `<span class="bottle-brand">${esc(p.brand)}</span>` : ""}<span class="bottle-name">${esc(p.name)}</span>${soon}</span></button>`;
 }
 
@@ -65,6 +76,40 @@ document.querySelector(".seg").addEventListener("click", (e) => {
   renderShelf();
 });
 
+// ---- 지금 피부(선반 맨 위 한 줄) ----
+// choosing=true이면 건성/복합성/지성 버튼을 펼쳐 보여준다
+function renderSkinLine(choosing) {
+  const line = $("skin-line");
+  line.hidden = shelfProducts.length === 0;
+  if (choosing) {
+    line.innerHTML = `<span>지금 피부</span> ${SKIN_TYPES.map((t) =>
+      `<button class="small${currentSkin && currentSkin.skin_type === t ? " on" : ""}" data-skin="${t}">${t}</button>`).join("")}
+      <button class="small link" data-skin-cancel>취소</button>`;
+  } else if (currentSkin) {
+    const [, m, d] = currentSkin.recorded_on.split("-").map(Number);
+    line.innerHTML = `<span>지금 피부: <strong>${esc(currentSkin.skin_type)}</strong> · ${m}월 ${d}일 기록</span>
+      <button class="small link" data-skin-open>바꾸기</button>`;
+  } else {
+    line.innerHTML = `<span class="muted">지금 피부를 기록하면 안 맞는 제품을 흐리게 보여드려요.</span>
+      <button class="small link" data-skin-open>기록하기</button>`;
+  }
+}
+
+$("skin-line").addEventListener("click", async (e) => {
+  if (e.target.closest("[data-skin-open]")) return renderSkinLine(true);
+  if (e.target.closest("[data-skin-cancel]")) return renderSkinLine(false);
+  const btn = e.target.closest("[data-skin]");
+  if (!btn) return;
+  const res = await fetch(`/api/profiles/${currentId}/skin`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ skin_type: btn.dataset.skin }),
+  });
+  if (!res.ok) { showMsg("피부 상태를 저장하지 못했어요. 다시 눌러 주세요."); return; }
+  await loadShelf();
+  const n = shelfProducts.filter((p) => p.dormant).length;
+  showMsg(`지금 피부를 ${btn.dataset.skin}으로 적었어요.` + (n ? ` 안 맞는 제품 ${n}개를 흐리게 보여드려요.` : ""));
+});
+
 // ---- 제품 상세(아래에서 올라오는 판) ----
 function openSheet(p) {
   const others = p.effects.slice(1).map((e) => e.name);
@@ -78,6 +123,8 @@ function openSheet(p) {
       <span class="swatch" style="background:${effectColor(p.main_effect)}"></span>
       주력 효능 <strong>${esc(p.main_effect ?? "모름")}</strong>${others.length ? ` · 보조 효능: ${others.map(esc).join(", ")}` : ""}
     </p>
+    ${p.dormant ? `<p class="state-note">휴면 중: 지금 피부(${esc(currentSkin.skin_type)})에는 맞지 않는 '${esc(p.skin_label)}' 제품이라 쉬는 중이에요.</p>` : ""}
+    ${p.asleep ? `<p class="state-note">6개월 넘게 손대지 않았어요(마지막: ${esc(p.last_touched)}). 쓰고 있다면 남은 양을 저장해 주세요.</p>` : ""}
     <dl class="facts">
       ${row("카테고리", esc(p.category + (p.container ? " · " + p.container : "")))}
       ${row("쓰는 시기", esc([p.skin_label, p.season_label, p.time_label].filter(Boolean).join(" · ")))}

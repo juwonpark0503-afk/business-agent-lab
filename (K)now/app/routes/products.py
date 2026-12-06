@@ -178,6 +178,7 @@ def _save(conn, profile_id: int, body: NewProduct, product_id: int | None = None
 
     if product_id is None:
         fields["profile_id"] = profile_id
+        fields["created_on"] = date.today().isoformat()
         product_id = conn.execute(
             f"INSERT INTO product ({', '.join(fields)}) VALUES ({', '.join('?' * len(fields))})",
             list(fields.values())).lastrowid
@@ -257,9 +258,25 @@ def expected_empty(row, use_by: date | None) -> date | None:
     return use_by
 
 
+def latest_skin(conn, profile_id: int):
+    """가장 최근 피부 기록(모든 분석의 기준). 없으면 None."""
+    return conn.execute("SELECT recorded_on, skin_type FROM skin_record WHERE profile_id = ?"
+                        " ORDER BY recorded_on DESC, id DESC LIMIT 1", (profile_id,)).fetchone()
+
+
+def last_touched(row) -> date | None:
+    """마지막으로 손댄 날: 남은 양을 바꾼 날, 없으면 개봉일, 미개봉이면 선반에 올린 날."""
+    for key in ("remaining_set_on", "opened_on", "created_on"):
+        if row[key]:
+            return date.fromisoformat(row[key])
+    return None
+
+
 def load_owned(conn, profile_id: int) -> list[dict]:
     """프로필의 보유 제품을 비교·표시에 필요한 내용과 함께 읽는다(선반과 확인하기가 함께 쓴다)."""
     today = date.today()
+    skin = latest_skin(conn, profile_id)
+    skin_type = skin["skin_type"] if skin else None
     tags = load_tags(conn)
     rows = conn.execute(
         "SELECT p.*, c.name AS category FROM product p JOIN category c ON c.id = p.category_id"
@@ -274,6 +291,8 @@ def load_owned(conn, profile_id: int) -> list[dict]:
         remaining, estimated = estimate_remaining(r, today, dl["use_by"])
         days_left = (dl["use_by"] - today).days if dl["use_by"] else None
         empty_on = expected_empty(r, dl["use_by"])
+        dormant = overlap.is_dormant(r["skin_use"], skin_type)
+        touched = last_touched(r)
         result.append({
             "id": r["id"], "name": r["name"], "brand": r["brand"], "category": r["category"],
             "container": r["container"], "price": r["price"], "volume": r["volume"],
@@ -289,6 +308,9 @@ def load_owned(conn, profile_id: int) -> list[dict]:
             "remaining": remaining, "remaining_estimated": estimated,
             "days_left": days_left,
             "expiry_soon": days_left is not None and days_left <= config.EXPIRY_SOON_DAYS,
+            "dormant": dormant,                                            # 지금 피부와 안 맞음(흐리게)
+            "asleep": overlap.is_asleep(touched, today, dormant),           # 6개월 이상 안 씀(먼지 선)
+            "last_touched": touched.isoformat() if touched else None,
             "items": items,
         })
     return result
