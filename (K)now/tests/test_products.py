@@ -63,7 +63,8 @@ def test_잘못된_입력은_고칠_방법을_알려준다(tmp_path, monkeypatch
 
 
 def test_기한_계산():
-    from app.routes.products import add_months, deadlines
+    from app.core.overlap import add_months
+    from app.routes.products import deadlines
     assert add_months(date(2026, 1, 31), 1) == date(2026, 2, 28)  # 2월에는 31일이 없다
     assert add_months(date(2026, 11, 23), 12) == date(2027, 11, 23)
     # 개봉 후 12개월이 용기 표기 기한보다 이르면 그 날까지

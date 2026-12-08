@@ -81,12 +81,11 @@ a.back { color: var(--ink); font-size: 14px; }
 .seg button { border-radius: 0; }
 .seg button:first-child { border-radius: 6px 0 0 6px; }
 .seg button:last-child { border-radius: 0 6px 6px 0; border-left: 0; }
-.seg button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.seg button.on, .skin-line button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
 /* 지금 피부 한 줄(선반 맨 위). 조용하게: 테두리 없는 글자 버튼 */
 .skin-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px; margin: 8px 0 4px; }
-.skin-line button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
 button.link { border: 0; padding: 4px 2px; text-decoration: underline; text-underline-offset: 3px; }
-.state-note { font-size: 13px; color: #4b5563; margin: 4px 0; }
+.state-note { font-size: 13px; color: #6b7280; margin: 4px 0; }
 .shelf-label { font-size: 14px; margin-top: 12px; }
 .shelf-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px; min-height: 90px; }
 .shelf-row + .shelf-line { margin-bottom: 8px; }

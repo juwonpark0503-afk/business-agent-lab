@@ -7,8 +7,8 @@ from pydantic import BaseModel
 from app.core import config
 from app.core.dictionary import analyze, find
 from app.core import overlap
-from app.core.overlap import effect_profile, main_effect
-from app.db import connect, load_lookup, load_tags
+from app.core.overlap import add_months, effect_profile, main_effect
+from app.db import connect, latest_skin, load_lookup, load_tags
 
 router = APIRouter(prefix="/api")
 
@@ -109,17 +109,6 @@ def _check_date(value: str | None, label: str) -> str | None:
         return date.fromisoformat(value).isoformat()
     except ValueError:
         raise HTTPException(400, f"{label}을 읽지 못했어요. 날짜를 달력에서 골라 주세요.")
-
-
-def add_months(d: date, months: int) -> date:
-    """날짜에 개월 수를 더한다. 그 달에 없는 날(예: 2월 30일)은 그 달 마지막 날로."""
-    y, m = divmod(d.month - 1 + months, 12)
-    year, month = d.year + y, m + 1
-    for day in (d.day, 30, 29, 28):
-        try:
-            return date(year, month, day)
-        except ValueError:
-            continue
 
 
 def deadlines(opened_on, expires_on, pao_months) -> dict:
@@ -256,12 +245,6 @@ def expected_empty(row, use_by: date | None) -> date | None:
             per_day = used / days
             return set_on + timedelta(days=round(row["remaining_pct"] / per_day))
     return use_by
-
-
-def latest_skin(conn, profile_id: int):
-    """가장 최근 피부 기록(모든 분석의 기준). 없으면 None."""
-    return conn.execute("SELECT recorded_on, skin_type FROM skin_record WHERE profile_id = ?"
-                        " ORDER BY recorded_on DESC, id DESC LIMIT 1", (profile_id,)).fetchone()
 
 
 def last_touched(row) -> date | None:

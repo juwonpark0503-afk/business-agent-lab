@@ -8,7 +8,6 @@
     [{"position": 1, "ingredient_id": 3 또는 None, "below_1pct": False}, ...]
 태그 표(tags_of)는 {성분 id: {"효능": [...], "특성": [...]}} 모양이다.
 """
-import calendar
 import math
 import re
 from datetime import date
@@ -111,7 +110,16 @@ def recommend_situations(items: list[dict], tags_of: dict[int, dict]) -> list[st
     return result
 
 
-# ---------------- 두 제품 비교 ----------------
+def add_months(d: date, months: int) -> date:
+    """날짜에 개월 수를 더한다(빼려면 음수). 그 달에 없는 날(예: 2월 30일)은 그 달 마지막 날로."""
+    y, m = divmod(d.month - 1 + months, 12)
+    year, month = d.year + y, m + 1
+    for day in (d.day, 30, 29, 28):
+        try:
+            return date(year, month, day)
+        except ValueError:
+            continue
+
 
 def is_dormant(skin_use: str | None, skin_type: str | None) -> bool:
     """휴면 중인지(명세 기능 5): 가장 최근 피부 기록과 제품의 '피부 상태'가 안 맞으면 휴면.
@@ -124,15 +132,10 @@ def is_asleep(last_touched: date | None, today: date, dormant: bool) -> bool:
     휴면 중인 제품은 철이 아니라 안 쓰는 것이므로 빼고 본다(명세 기능 6)."""
     if dormant or last_touched is None:
         return False
-    return last_touched <= _months_before(today, config.ASLEEP_MONTHS)
+    return last_touched <= add_months(today, -config.ASLEEP_MONTHS)
 
 
-def _months_before(d: date, months: int) -> date:
-    """d에서 months개월 전 날짜(그 달에 같은 날이 없으면 그 달 마지막 날)."""
-    y, m = divmod(d.year * 12 + d.month - 1 - months, 12)
-    last = calendar.monthrange(y, m + 1)[1]
-    return date(y, m + 1, min(d.day, last))
-
+# ---------------- 두 제품 비교 ----------------
 
 def ingredient_key(it: dict) -> str:
     """성분을 비교할 때 쓰는 열쇠. 사전에 있으면 성분 id, 없으면(미분류) 괄호를 뺀 이름을 정리한 것.

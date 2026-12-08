@@ -149,11 +149,11 @@ def test_휴면_규칙():
 def test_잠자는_자산():
     from datetime import date
     from app.core import config
-    from app.core.overlap import _months_before, is_asleep
+    from app.core.overlap import add_months, is_asleep
     today = date(2026, 12, 6)
-    limit = _months_before(today, config.ASLEEP_MONTHS)
+    limit = add_months(today, -config.ASLEEP_MONTHS)
     assert is_asleep(limit, today, dormant=False)
     assert not is_asleep(date.fromordinal(limit.toordinal() + 1), today, dormant=False)
     assert not is_asleep(limit, today, dormant=True)  # 휴면 제품은 제외
     assert not is_asleep(None, today, dormant=False)
-    assert _months_before(date(2026, 8, 31), 6) == date(2026, 2, 28)  # 없는 날은 그 달 마지막 날
+    assert add_months(date(2026, 8, 31), -6) == date(2026, 2, 28)  # 없는 날은 그 달 마지막 날

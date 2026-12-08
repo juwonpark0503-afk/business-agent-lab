@@ -223,6 +223,12 @@ def load_tags(conn: sqlite3.Connection) -> dict[int, dict[str, list[str]]]:
     return tags
 
 
+def latest_skin(conn: sqlite3.Connection, profile_id: int):
+    """가장 최근 피부 기록(모든 분석의 기준). 없으면 None."""
+    return conn.execute("SELECT recorded_on, skin_type FROM skin_record WHERE profile_id = ?"
+                        " ORDER BY recorded_on DESC, id DESC LIMIT 1", (profile_id,)).fetchone()
+
+
 def refresh_products(conn: sqlite3.Connection) -> None:
     """모든 제품의 전성분을 지금 사전과 규칙으로 다시 읽는다(서버를 켤 때마다).
 

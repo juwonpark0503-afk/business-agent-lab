@@ -4,7 +4,8 @@ from datetime import date
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from app.db import connect
+from app.core.config import SKIN_TYPES
+from app.db import connect, latest_skin
 
 router = APIRouter(prefix="/api/profiles")
 
@@ -34,7 +35,6 @@ def create_profile(body: NewProfile):
 
 # ---- 피부 상태 기록 (명세 기능 5) ----
 # 피부 타입은 계절 따라 바뀌므로 날짜별로 쌓는다. 모든 분석(휴면 판단 등)은 가장 최근 기록을 쓴다.
-SKIN_TYPES = ("건성", "복합성", "지성")
 
 
 class SkinRecord(BaseModel):
@@ -45,8 +45,7 @@ class SkinRecord(BaseModel):
 def get_skin(profile_id: int):
     """가장 최근 피부 기록. 기록이 없으면 null."""
     with connect() as conn:
-        r = conn.execute("SELECT recorded_on, skin_type FROM skin_record WHERE profile_id = ?"
-                         " ORDER BY recorded_on DESC, id DESC LIMIT 1", (profile_id,)).fetchone()
+        r = latest_skin(conn, profile_id)
     return dict(r) if r else None
 
 
