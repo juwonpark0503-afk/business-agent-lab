@@ -143,8 +143,9 @@ function openSheet(p) {
       <input type="range" id="sheet-range" min="0" max="100" step="5" value="${p.remaining}">
     </label>
     <div class="actions">
-      <button class="small" id="sheet-delete">선반에서 내리기</button>
+      <button class="small" id="sheet-used">다 썼어요</button>
       <button class="small" id="sheet-edit">정보 고치기</button>
+      <button class="small" id="sheet-delete">잘못 올렸어요</button>
       <button id="sheet-save">남은 양 저장하기</button>
     </div>`;
   $("sheet").hidden = $("sheet-back").hidden = false;
@@ -161,11 +162,22 @@ function openSheet(p) {
     showMsg(`"${p.name}"의 남은 양을 저장했어요.`);
     loadShelf();
   });
-  $("sheet-delete").addEventListener("click", async () => {
-    if (!confirm(`"${p.name}"을 선반에서 내릴까요? 다 쓴 제품이 아니라 잘못 올린 제품을 지울 때 쓰세요.`)) return;
-    await fetch(`/api/products/${p.id}`, { method: "DELETE" });
+  // 다 썼어요: 장부에 '비움'으로 적고 선반에서 내린다
+  $("sheet-used").addEventListener("click", async () => {
+    if (!confirm(`"${p.name}"을 다 쓴 것으로 장부에 적고 선반에서 내릴까요?`)) return;
+    const res = await fetch(`/api/products/${p.id}/used-up`, { method: "POST" });
+    if (!res.ok) { showMsg((await res.json()).detail); return; }
     closeSheet();
-    showMsg(`"${p.name}"을 선반에서 내렸어요.`);
+    showMsg(`"${p.name}"을 장부에 비움으로 적고 선반에서 내렸어요.`);
+    loadShelf();
+  });
+  // 잘못 올렸어요: 장부에 남기지 않고 지운다(올릴 때 적힌 들임도 지운다)
+  $("sheet-delete").addEventListener("click", async () => {
+    if (!confirm(`"${p.name}"을 지울까요? 장부에도 남지 않아요. 다 쓴 제품이면 '다 썼어요'를 눌러 주세요.`)) return;
+    const res = await fetch(`/api/products/${p.id}`, { method: "DELETE" });
+    if (!res.ok) { showMsg((await res.json()).detail); return; }
+    closeSheet();
+    showMsg(`"${p.name}"을 지웠어요.`);
     loadShelf();
   });
 }

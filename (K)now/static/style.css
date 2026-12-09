@@ -201,3 +201,29 @@ button.link { border: 0; padding: 4px 2px; text-decoration: underline; text-unde
 .revisits { border: 1px solid var(--shelf); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; }
 .revisits-title { margin: 0 0 6px; font-size: 14px; font-weight: 700; }
 .revisit-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; }
+
+/* ---------- 장부 ---------- */
+/* 요약 세 줄: 숫자는 고정폭으로 오른쪽 정렬 */
+.ledger-sum { margin: 0 0 20px; }
+.sum-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 0;
+           border-bottom: 1px solid var(--faded); }
+.sum-row dt { font-size: 15px; }
+.sum-row dd { margin: 0; font-size: 18px; font-weight: 700; }
+.ledger-h { font-size: 15px; margin: 24px 0 8px; }
+/* 효능별 편중: 가로 막대 하나 */
+.effect-bar { display: flex; height: 14px; border-radius: 3px; overflow: hidden; gap: 1px; background: var(--bg); }
+.effect-legend { list-style: none; padding: 0; margin: 8px 0 0; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.effect-legend li { display: flex; align-items: center; gap: 6px; }
+.effect-legend .num { margin-left: auto; color: #6b7280; }
+.ledger-soon { list-style: none; padding: 0; margin: 0; font-size: 14px; }
+.ledger-soon li { display: flex; justify-content: space-between; padding: 4px 0; }
+/* 내역 표: 통장처럼 */
+.ledger-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.ledger-table th { font-weight: 400; color: #6b7280; font-size: 12px; text-align: left; padding: 4px 4px 6px; border-bottom: 1px solid var(--shelf); }
+.ledger-table th.num { text-align: right; }
+.ledger-table td { padding: 8px 4px; border-bottom: 1px solid var(--faded); vertical-align: top; word-break: keep-all; overflow-wrap: anywhere; }
+.ledger-table td.date { text-align: left; color: #6b7280; white-space: nowrap; }
+.ledger-table td.num { white-space: nowrap; }
+.ledger-table .kind { font-size: 11px; padding: 0 4px; border: 1px solid #6b7280; border-radius: 3px; margin-right: 2px; }
+/* 참음은 선반 총액과 상관없으므로 금액을 옅게 */
+.ledger-table tr.k-참음 td:nth-child(3) { color: #6b7280; }

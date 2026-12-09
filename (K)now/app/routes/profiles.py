@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from app.core.config import SKIN_TYPES
-from app.db import connect, latest_skin
+from app.db import backfill_ledger, connect, latest_skin
 
 router = APIRouter(prefix="/api/profiles")
 
@@ -110,6 +110,7 @@ def import_profile(data: dict):
             n += 1
             name = f"{base} ({n})"
         pid = conn.execute("INSERT INTO profile (name) VALUES (?)", (name,)).lastrowid
+        by_name: dict[str, list[int]] = {}  # 제품 이름 -> 새로 만든 제품 id(장부의 '들임'을 이어 주려고)
         for pr in data.get("products", []):
             if "skin_use" not in pr:  # 옛 파일: 쓰는 시기가 season_use 하나뿐이었다
                 pr = {**pr, "skin_use": pr.get("season_use", "all"), "season": "all", "time_of_day": "both", "situations": ""}
@@ -118,10 +119,11 @@ def import_profile(data: dict):
                 raise HTTPException(400, f"카테고리 '{pr.get('category')}'를 알 수 없어요. 파일을 확인해 주세요.")
             if not pr.get("created_on"):  # 옛 파일: 선반에 올린 날이 없다 -> 가져온 날
                 pr = {**pr, "created_on": date.today().isoformat()}
-            conn.execute(
+            new_id = conn.execute(
                 "INSERT INTO product (profile_id, category_id, " + ", ".join(PRODUCT_FIELDS) + ") VALUES (?,?," +
                 ",".join("?" * len(PRODUCT_FIELDS)) + ")",
-                (pid, cat["id"], *[pr.get(f, "" if f == "raw_ingredients" else None) for f in PRODUCT_FIELDS]))
+                (pid, cat["id"], *[pr.get(f, "" if f == "raw_ingredients" else None) for f in PRODUCT_FIELDS])).lastrowid
+            by_name.setdefault(pr.get("name"), []).append(new_id)
         for s in data.get("skin_records", []):
             conn.execute("INSERT INTO skin_record (profile_id, recorded_on, skin_type) VALUES (?,?,?)",
                          (pid, s["recorded_on"], s["skin_type"]))
@@ -130,7 +132,11 @@ def import_profile(data: dict):
         for m in data.get("saved_money", []):
             ledger.append({"entry_on": m["checked_on"], "kind": "참음", "product_name": m["product_name"], "amount": m["price"]})
         for e in ledger:
-            conn.execute("INSERT INTO ledger_entry (profile_id, " + ", ".join(LEDGER_FIELDS) + ") VALUES (?,?,?,?,?)",
-                         (pid, *[e.get(f) for f in LEDGER_FIELDS]))
+            # '들임'은 같은 이름의 선반 제품과 잇는다(파일에는 제품 id가 없다). 이미 다 쓴 제품이면 잇지 않는다.
+            same = by_name.get(e.get("product_name")) if e.get("kind") == "들임" else None
+            product_id = same.pop(0) if same else None
+            conn.execute("INSERT INTO ledger_entry (profile_id, " + ", ".join(LEDGER_FIELDS) + ", product_id)"
+                         " VALUES (?,?,?,?,?,?)", (pid, *[e.get(f) for f in LEDGER_FIELDS], product_id))
+        backfill_ledger(conn)  # 장부에 '들임'이 없던 제품(옛 파일)은 선반에 올린 날로 채운다
         conn.commit()
     return {"id": pid, "name": name}

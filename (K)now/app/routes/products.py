@@ -1,4 +1,5 @@
-"""제품 API: 전성분 미리 읽기, 선반에 올리기, 정보 고치기, 선반 보기, 남은 양 조절, 선반에서 내리기."""
+"""제품 API: 전성분 미리 읽기, 선반에 올리기, 정보 고치기, 선반 보기, 남은 양 조절,
+다 썼어요(장부에 비움), 잘못 올렸어요(지우기)."""
 from datetime import date, timedelta
 
 from fastapi import APIRouter, HTTPException
@@ -190,6 +191,10 @@ def create_product(profile_id: int, body: NewProduct):
         if not conn.execute("SELECT 1 FROM profile WHERE id = ?", (profile_id,)).fetchone():
             raise HTTPException(404, "프로필을 찾지 못했어요.")
         pid = _save(conn, profile_id, body)
+        # 직접 올린 제품도 장부에 '들임'으로 쌓는다(2026-12-10 사용자 결정). 가격을 모르면 0원.
+        conn.execute("INSERT INTO ledger_entry (profile_id, entry_on, kind, product_name, amount, product_id)"
+                     " VALUES (?,?,?,?,?,?)", (profile_id, date.today().isoformat(), "들임", body.name.strip(),
+                                                body.price or 0, pid))
         conn.commit()
     return {"id": pid}
 
@@ -202,6 +207,9 @@ def update_product(product_id: int, body: NewProduct):
         if not row:
             raise HTTPException(404, "제품을 찾지 못했어요.")
         _save(conn, row["profile_id"], body, product_id)
+        # 이름이나 가격을 고치면 장부의 '들임' 줄도 맞춘다(선반 총액이 실제 선반과 같게)
+        conn.execute("UPDATE ledger_entry SET product_name = ?, amount = ? WHERE product_id = ? AND kind = '들임'",
+                     (body.name.strip(), body.price or 0, product_id))
         conn.commit()
     return {"id": product_id}
 
@@ -327,16 +335,36 @@ def set_remaining(product_id: int, body: Remaining):
     return {"ok": True}
 
 
+def _remove(conn, product_id: int) -> None:
+    """제품과 그 성분 표를 지운다. 장부·확인 기록은 남기고 제품 연결만 끊는다."""
+    conn.execute("DELETE FROM product_ingredient WHERE product_id = ?", (product_id,))
+    conn.execute("DELETE FROM product_concentration WHERE product_id = ?", (product_id,))
+    conn.execute("UPDATE ledger_entry SET product_id = NULL WHERE product_id = ?", (product_id,))
+    conn.execute("UPDATE check_result SET closest_product_id = NULL WHERE closest_product_id = ?", (product_id,))
+    conn.execute("DELETE FROM product WHERE id = ?", (product_id,))
+
+
+@router.post("/products/{product_id}/used-up")
+def used_up(product_id: int):
+    """'다 썼어요': 장부에 '비움'(산 가격만큼 선반 총액이 줄어듦)을 적고 선반에서 내린다."""
+    with connect() as conn:
+        p = conn.execute("SELECT profile_id, name, price FROM product WHERE id = ?", (product_id,)).fetchone()
+        if not p:
+            raise HTTPException(404, "제품을 찾지 못했어요.")
+        conn.execute("INSERT INTO ledger_entry (profile_id, entry_on, kind, product_name, amount) VALUES (?,?,?,?,?)",
+                     (p["profile_id"], date.today().isoformat(), "비움", p["name"], p["price"] or 0))
+        _remove(conn, product_id)
+        conn.commit()
+    return {"ok": True}
+
+
 @router.delete("/products/{product_id}")
 def delete_product(product_id: int):
-    """잘못 올린 제품을 선반에서 내린다. (다 쓴 제품의 '비움' 기록은 장부 단계에서 따로 만든다.)"""
+    """'잘못 올렸어요': 기록 없이 지운다. 올릴 때 적힌 장부의 '들임'도 함께 지운다."""
     with connect() as conn:
-        conn.execute("DELETE FROM product_ingredient WHERE product_id = ?", (product_id,))
-        conn.execute("DELETE FROM product_concentration WHERE product_id = ?", (product_id,))
-        conn.execute("UPDATE ledger_entry SET product_id = NULL WHERE product_id = ?", (product_id,))
-        conn.execute("UPDATE check_result SET closest_product_id = NULL WHERE closest_product_id = ?", (product_id,))
-        cur = conn.execute("DELETE FROM product WHERE id = ?", (product_id,))
-        if cur.rowcount == 0:
+        if not conn.execute("SELECT 1 FROM product WHERE id = ?", (product_id,)).fetchone():
             raise HTTPException(404, "제품을 찾지 못했어요.")
+        conn.execute("DELETE FROM ledger_entry WHERE product_id = ? AND kind = '들임'", (product_id,))
+        _remove(conn, product_id)
         conn.commit()
     return {"ok": True}

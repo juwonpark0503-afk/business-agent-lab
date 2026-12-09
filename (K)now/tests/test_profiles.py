@@ -32,7 +32,9 @@ def test_내보내기_가져오기(tmp_path, monkeypatch):
         assert got["name"] == "나 (2)"  # 이름이 겹치면 덮어쓰지 않는다
         again = c.get(f"/api/profiles/{got['id']}/export").json()
         assert again["products"][0]["name"] == "비타C 세럼"
-        assert again["ledger"] == [{"entry_on": "2026-11-19", "kind": "참음", "product_name": "토너", "amount": 18000}]
+        # 장부에 들임이 없던 제품은 가져올 때 선반에 올린 날(모르면 오늘)로 들임을 채운다
+        assert again["ledger"][0] == {"entry_on": "2026-11-19", "kind": "참음", "product_name": "토너", "amount": 18000}
+        assert [(e["kind"], e["product_name"], e["amount"]) for e in again["ledger"][1:]] == [("들임", "비타C 세럼", 25000)]
         # 버전 1 파일의 참은 돈은 장부의 '참음'으로 들어온다
         old = {"format": "know-profile", "version": 1, "name": "옛날", "products": [], "skin_records": [],
                "saved_money": [{"checked_on": "2026-11-01", "product_name": "크림", "price": 30000}]}

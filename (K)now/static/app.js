@@ -12,6 +12,7 @@ document.querySelectorAll(".tabs button").forEach((btn) => {
   btn.addEventListener("click", () => {
     document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("active", b === btn));
     for (const v of ["shelf", "add", "check", "ledger"]) $("view-" + v).hidden = v !== btn.dataset.view;
+    if (btn.dataset.view === "ledger") loadLedger(); // static/ledger.js
     showMsg("");
   });
 });
@@ -30,6 +31,7 @@ function selectProfile(id) {
   $("profile-toggle").textContent = p.name + "의 선반 ▾";
   $("shelf-title").textContent = p.name + "의 선반";
   loadShelf(); // static/shelf.js
+  if (!$("view-ledger").hidden) loadLedger();
   $("profile-list").innerHTML = profiles.map((x) =>
     `<button class="menu-item${x.id === p.id ? " current" : ""}" data-id="${x.id}">${x.id === p.id ? "✓ " : ""}${x.name}</button>`
   ).join("");

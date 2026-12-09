@@ -171,6 +171,16 @@ def init_db() -> None:
             )
         seed_ingredients(conn)
         refresh_products(conn)
+        backfill_ledger(conn)
+
+
+def backfill_ledger(conn: sqlite3.Connection) -> None:
+    """장부에 '들임'이 없는 제품(장부를 만들기 전에 올린 제품, 옛 파일에서 가져온 제품)은
+    선반에 올린 날로 '들임'을 한 번 채워 넣는다. 이미 있으면 건드리지 않는다."""
+    conn.execute(
+        "INSERT INTO ledger_entry (profile_id, entry_on, kind, product_name, amount, product_id)"
+        " SELECT p.profile_id, COALESCE(p.created_on, date('now', 'localtime')), '들임', p.name, COALESCE(p.price, 0), p.id FROM product p"
+        " WHERE NOT EXISTS (SELECT 1 FROM ledger_entry l WHERE l.product_id = p.id AND l.kind = '들임')")
 
 
 def seed_ingredients(conn: sqlite3.Connection) -> None:
