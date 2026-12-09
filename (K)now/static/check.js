@@ -77,6 +77,7 @@ function renderResult(d) {
       <button class="small" id="check-again">다른 제품 확인하기</button>
       <span class="decide-buttons">
         <button class="small" data-decision="안 사기로 함">안 사기로 함</button>
+        <button class="small" data-decision="고민해 볼게요">고민해 볼게요</button>
         <button data-decision="샀어요">샀어요</button>
       </span>
     </div>
@@ -147,14 +148,18 @@ function drawLinks(d) {
 let lastResult = null;
 window.addEventListener("resize", () => { if (lastResult) drawLinks(lastResult); });
 
-// ---- 결정: 안 사기로 함(장부에 참음) / 샀어요(선반에 올리고 장부에 들임) ----
+// ---- 결정: 안 사기로 함(장부에 참음) / 고민해 볼게요(선반 위 고민 중 목록) / 샀어요(선반에 올리고 장부에 들임) ----
 async function decide(d, decision) {
   const res = await fetch(`/api/checks/${d.id}/decision`, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ decision }),
   });
   const data = await res.json();
   if (!res.ok) { showMsg(data.detail); return; }
-  if (decision === "안 사기로 함") {
+  if (decision === "고민해 볼게요") {
+    resetCheck();
+    goShelf();
+    showMsg(`"${d.new.name}"을 선반 위쪽 '고민 중인 제품'에 올려 뒀어요. 장부에는 적지 않았어요.`);
+  } else if (decision === "안 사기로 함") {
     resetCheck();
     goShelf();
     showMsg(d.revisit && d.revisit.date
@@ -182,9 +187,41 @@ function goShelf() {
   loadShelf();
 }
 
+// ---- 선반 위쪽: 고민 중인 제품 ----
+// '다시 확인하기'를 누르면 지금 선반과 다시 비교한 결과를 바로 보여준다(그 화면에서 다시 고른다).
+async function loadThinking() {
+  const list = await (await fetch(`/api/profiles/${currentId}/thinking`)).json();
+  const box = $("thinking");
+  box.hidden = list.length === 0;
+  box.innerHTML = list.length ? `<p class="revisits-title">고민 중인 제품</p>` + list.map((r) => `
+    <div class="revisit-row"><span>${esc(r.product_name)} <span class="muted small">${esc(r.checked_on)} 확인 · ${esc(r.verdict)}</span></span>
+      <span class="decide-buttons">
+        <button class="small link" data-stop="${r.id}">목록에서 빼기</button>
+        <button class="small" data-think="${r.id}">다시 확인하기</button>
+      </span></div>`).join("") : "";
+  box.querySelectorAll("[data-stop]").forEach((b) => b.addEventListener("click", async () => {
+    await fetch(`/api/checks/${b.dataset.stop}/stop-thinking`, { method: "POST" });
+    loadThinking();
+  }));
+  box.querySelectorAll("[data-think]").forEach((b) => b.addEventListener("click", async () => {
+    const r = list.find((x) => String(x.id) === b.dataset.think);
+    await fetch(`/api/checks/${r.id}/stop-thinking`, { method: "POST" });
+    showView("check");
+    document.querySelectorAll(".tabs button").forEach((t) => t.classList.toggle("active", t.dataset.view === "check"));
+    resetCheck();
+    checkForm.elements.name.value = r.product_name;
+    checkForm.elements.price.value = r.price ?? "";
+    checkForm.elements.volume.value = r.volume ?? "";
+    checkForm.elements.category.value = r.category ?? "세럼";
+    checkForm.elements.raw_ingredients.value = r.raw_ingredients;
+    checkForm.requestSubmit();
+  }));
+}
+
 // ---- 선반 위쪽: 다시 볼 때가 된 제품 ----
 async function loadRevisits() {
   if (!currentId) return;
+  loadThinking();
   const list = await (await fetch(`/api/profiles/${currentId}/revisits`)).json();
   const box = $("revisits");
   box.hidden = list.length === 0;

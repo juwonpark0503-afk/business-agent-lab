@@ -151,7 +151,8 @@ button.link { border: 0; padding: 4px 2px; text-decoration: underline; text-unde
 }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .verdict { text-align: center; margin: 8px 0 16px; }
-.verdict-logo { font-size: 64px; font-weight: 800; letter-spacing: 0.02em; line-height: 1.1; }
+/* 판정 글자: 2026-12-10 사용자 요청으로 64px에서 50% 키움(96px). 좁은 휴대폰에서는 글자가 잘리지 않게 화면 폭의 24%까지만 */
+.verdict-logo { font-size: min(96px, 24vw); white-space: nowrap; font-weight: 800; letter-spacing: 0.02em; line-height: 1.1; }
 .verdict-logo span { color: var(--faded); transition: color 0.35s ease calc(var(--i) * 90ms); }
 .verdict.v-No .verdict-logo span.on { color: var(--verdict-No); }
 .verdict.v-Know .verdict-logo span.on { color: var(--verdict-Know); }
@@ -229,3 +230,10 @@ button.link { border: 0; padding: 4px 2px; text-decoration: underline; text-unde
 .ledger-table .kind { font-size: 11px; padding: 0 4px; border: 1px solid #6b7280; border-radius: 3px; margin-right: 2px; }
 /* 참음은 선반 총액과 상관없으므로 금액을 옅게 */
 .ledger-table tr.k-참음 td:nth-child(3) { color: #6b7280; }
+/* 고민 중인 제품: 이름은 한 줄 전체, 버튼은 그 아래 오른쪽(좁은 화면에서 버튼 글자가 쪼개지지 않게) */
+#thinking .revisit-row { flex-wrap: wrap; }
+#thinking .decide-buttons { margin-left: auto; }
+.revisits button, .decide button { white-space: nowrap; }
+/* 확인 결과의 버튼 넷: 좁으면 '다른 제품 확인하기'가 윗줄, 결정 버튼 셋이 아랫줄 */
+.decide { flex-wrap: wrap; }
+.decide .decide-buttons { margin-left: auto; }

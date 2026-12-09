@@ -225,7 +225,7 @@ def check(profile_id: int, body: CheckInput):
 
 
 class Decision(BaseModel):
-    decision: str  # "안 사기로 함" 또는 "샀어요"
+    decision: str  # "안 사기로 함", "샀어요", "고민해 볼게요"
 
 
 @router.post("/checks/{check_id}/decision")
@@ -233,9 +233,10 @@ def decide(check_id: int, body: Decision):
     """확인 후 결정을 장부에 남긴다.
     - 안 사기로 함: 장부에 '참음', 다시 볼 날짜가 있으면 저장(선반 위 '다시 볼 때가 된 제품')
     - 샀어요: 선반에 올리고 장부에 '들임'
+    - 고민해 볼게요: 장부에는 남기지 않고 선반 위 '고민 중인 제품'에 띄운다(2026-12-10 사용자 요청)
     """
-    if body.decision not in ("안 사기로 함", "샀어요"):
-        raise HTTPException(400, "'안 사기로 함' 또는 '샀어요'를 골라 주세요.")
+    if body.decision not in ("안 사기로 함", "샀어요", "고민해 볼게요"):
+        raise HTTPException(400, "'안 사기로 함', '샀어요', '고민해 볼게요' 중 하나를 골라 주세요.")
     with connect() as conn:
         c = conn.execute("SELECT cr.*, cat.name AS category FROM check_result cr"
                          " LEFT JOIN category cat ON cat.id = cr.category_id WHERE cr.id = ?", (check_id,)).fetchone()
@@ -243,6 +244,11 @@ def decide(check_id: int, body: Decision):
             raise HTTPException(404, "확인 기록을 찾지 못했어요. 다시 확인해 주세요.")
         if c["decision"]:
             raise HTTPException(409, f"이미 '{c['decision']}'(으)로 기록했어요.")
+        if body.decision == "고민해 볼게요":
+            conn.execute("UPDATE check_result SET thinking = 1 WHERE id = ?", (check_id,))
+            conn.commit()
+            return {"ok": True, "product_id": None}
+        conn.execute("UPDATE check_result SET thinking = 0 WHERE id = ?", (check_id,))  # 결정했으면 고민 끝
         detail = json.loads(c["detail_json"])
         today = date.today().isoformat()
         product_id = None
@@ -276,6 +282,27 @@ def revisits(profile_id: int):
             " WHERE cr.profile_id = ? AND cr.decision = '안 사기로 함' AND cr.revisit_on IS NOT NULL"
             " AND cr.revisit_on <= ? ORDER BY cr.revisit_on", (profile_id, date.today().isoformat())).fetchall()
     return [dict(r) for r in rows]
+
+
+@router.get("/profiles/{profile_id}/thinking")
+def thinking(profile_id: int):
+    """고민 중인 제품: '고민해 볼게요'를 누르고 아직 결정하지 않은 것. 최근 것이 위."""
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT cr.id, cr.product_name, cr.price, cr.volume, cr.checked_on, cr.verdict, cr.raw_ingredients,"
+            " cat.name AS category FROM check_result cr LEFT JOIN category cat ON cat.id = cr.category_id"
+            " WHERE cr.profile_id = ? AND cr.thinking = 1 AND cr.decision IS NULL ORDER BY cr.id DESC",
+            (profile_id,)).fetchall()
+    return [dict(r) for r in rows]
+
+
+@router.post("/checks/{check_id}/stop-thinking")
+def stop_thinking(check_id: int):
+    """고민 중 목록에서 내린다(다시 확인하면 새 확인 기록이 생기므로 옛 기록은 내린다)."""
+    with connect() as conn:
+        conn.execute("UPDATE check_result SET thinking = 0 WHERE id = ?", (check_id,))
+        conn.commit()
+    return {"ok": True}
 
 
 @router.post("/checks/{check_id}/revisited")
