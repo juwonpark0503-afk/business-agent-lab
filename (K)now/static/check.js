@@ -63,7 +63,11 @@ function renderResult(d) {
       <p class="sr-only">판정: ${d.verdict}</p>
     </div>
     <div class="check-summary">
-      ${d.summary.map((s) => `<p>${esc(s)}</p>`).join("")}
+      ${d.summary.map((s, i) => {
+        // 가장 비슷한 보유 제품과의 유사도 문장(요약의 마지막 줄)은 크게
+        const similar = d.closest && i === d.summary.length - 1;
+        return `<p${similar ? ' class="similar"' : ""}>${esc(s)}</p>`;
+      }).join("")}
       ${d.scores ? `<p class="muted small">성분 점수 ${d.scores.ingredient}% · 효능 점수 ${d.scores.effect}%</p>` : ""}
     </div>
     ${shelf}

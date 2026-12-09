@@ -159,6 +159,8 @@ button.link { border: 0; padding: 4px 2px; text-decoration: underline; text-unde
 .verdict-sentence { font-size: 18px; font-weight: 700; margin: 8px 0 0; }
 .check-summary { text-align: center; margin-bottom: 12px; }
 .check-summary p { margin: 2px 0; }
+/* 'ㅇㅇ과 유사도 52%' 문장: 본문(16px)보다 30% 크게(2026-12-10 사용자 요청) */
+.check-summary p.similar { font-size: 1.3em; }
 /* 글자가 켜지는 움직임: 처음엔 꺼진 색으로 보였다가 켜진다 */
 .verdict-logo span.on { animation: light-up 0.5s ease both; animation-delay: calc(var(--i) * 90ms); }
 @keyframes light-up { from { color: var(--faded); } }
