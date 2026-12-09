@@ -3,7 +3,7 @@
 기준값은 바뀔 수 있으므로 숫자를 직접 쓰지 않고 config에서 읽어 비교한다.
 """
 from app.core import config
-from app.core.overlap import (claimed_effect, effect_profile, main_effect, product_main_effect, recommend_season, recommend_situations, recommend_skin,
+from app.core.overlap import (claimed_effect, effect_profile, key_ingredients, main_effect, product_main_effect, recommend_season, recommend_situations, recommend_skin,
                               recommend_time, weight)
 
 # 가짜 사전: 1=히알루론산(수분), 2=나이아신아마이드(미백·톤), 3=시어버터(보습, 유분·밀폐), 4=페녹시에탄올(태그 없음)
@@ -185,3 +185,15 @@ def test_잠자는_자산():
     assert not is_asleep(limit, today, dormant=True)  # 휴면 제품은 제외
     assert not is_asleep(None, today, dormant=False)
     assert add_months(date(2026, 8, 31), -6) == date(2026, 2, 28)  # 없는 날은 그 달 마지막 날
+
+
+def test_대표_성분은_효능_성분_중_고시_성분_먼저_그다음_앞쪽():
+    # 1=히알루론산(수분), 4=페녹시에탄올(태그 없음), 20=바탕 글라이콜, 21=미백 고시 성분, 22=진정
+    its = items(4, 20, 1, 22, 21, 22, 1, line_after=None)
+    keys = key_ingredients(its, TAGS_RULES, count=3)
+    assert [k["ingredient_id"] for k in keys] == [21, 1, 22]  # 고시 먼저, 바탕·태그 없는 성분은 빠짐
+    assert keys[0]["claimed"] and not keys[1]["claimed"]
+    # 고시 성분이 뒤쪽(11번째 이후)에 있으면 맨 앞으로 올리지 않는다(아데노신처럼 조금 넣는 경우)
+    its = items(1, 22, 1, 22, 1, 22, 1, 22, 1, 22, 21)
+    keys = key_ingredients(its, TAGS_RULES)
+    assert len(keys) == config.KEY_INGREDIENT_COUNT and 21 not in [k["ingredient_id"] for k in keys]

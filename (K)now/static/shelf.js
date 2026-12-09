@@ -13,6 +13,14 @@ const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 // 오류 문장은 화면 아래(#msg)에 나오므로, 입력 화면에서는 보이게 스크롤한다
 function formError(text) { showMsg(text); $("msg").scrollIntoView({ block: "center" }); }
 
+// 대표 성분 5가지와 하는 일(제품 상세·확인 결과 공통). 기능성 고시 성분에는 '기능성' 표시
+function keyIngredientsHTML(list) {
+  if (!list || !list.length) return "";
+  return `<h4 class="key-title">대표 성분</h4>
+    <ul class="key-ings">${list.map((k) => `<li><span class="key-name">${esc(k.name)}${k.claimed ? ' <span class="mark">기능성</span>' : ""}</span>
+      <span class="key-role">${esc(k.role)}</span></li>`).join("")}</ul>`;
+}
+
 function showView(name) {
   for (const v of ["shelf", "add", "check", "ledger"]) $("view-" + v).hidden = v !== name;
 }
@@ -123,6 +131,7 @@ function openSheet(p) {
       <span class="swatch" style="background:${effectColor(p.main_effect)}"></span>
       주력 효능 <strong>${esc(p.main_effect ?? "모름")}</strong>${others.length ? ` · 보조 효능: ${others.map(esc).join(", ")}` : ""}
     </p>
+    ${keyIngredientsHTML(p.key_ingredients)}
     ${p.dormant ? `<p class="state-note">휴면 중: 지금 피부(${esc(currentSkin.skin_type)})에는 맞지 않는 '${esc(p.skin_label)}' 제품이라 쉬는 중이에요.</p>` : ""}
     ${p.asleep ? `<p class="state-note">6개월 넘게 손대지 않았어요(마지막: ${esc(p.last_touched)}). 쓰고 있다면 남은 양을 저장해 주세요.</p>` : ""}
     <dl class="facts">

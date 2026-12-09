@@ -73,6 +73,7 @@ function renderResult(d) {
     </div>
     ${shelf}
     <ul class="check-lines">${lines.join("")}</ul>
+    ${keyIngredientsHTML(d.new.key_ingredients)}
     ${d.closest ? overlayHTML(d) : `<p class="muted">선반에 비교할 제품이 없어요. 제품을 올리면 겹치는지 알려드려요.</p>`}
     <div class="actions decide">
       <button class="small" id="check-again">다른 제품 확인하기</button>

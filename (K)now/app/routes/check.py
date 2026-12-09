@@ -11,8 +11,9 @@ from pydantic import BaseModel
 from app.core import config, overlap
 from app.core.dictionary import analyze
 from app.core.parser import labeled_percent
-from app.db import connect, load_lookup, load_tags
-from app.routes.products import (SEASONS, SKIN_USES, TIMES, NewProduct, _save, clean_volume, load_owned, recommend_use)
+from app.db import connect, load_lookup, load_roles, load_tags
+from app.routes.products import (SEASONS, SKIN_USES, TIMES, NewProduct, _save, clean_volume, key_ingredient_lines,
+                                 load_owned, recommend_use)
 
 router = APIRouter(prefix="/api")
 
@@ -103,6 +104,7 @@ def check(profile_id: int, body: CheckInput):
         lookup, preservatives = load_lookup(conn)
         tags = load_tags(conn)
         names = {r["id"]: r["name_ko"] for r in conn.execute("SELECT id, name_ko FROM ingredient")}
+        roles = load_roles(conn)
         items = analyze(body.raw_ingredients, lookup, preservatives)
         if not items:
             raise HTTPException(400, "전성분을 읽지 못했어요. 쉼표로 구분된 성분 목록을 붙여넣어 주세요.")
@@ -217,7 +219,8 @@ def check(profile_id: int, body: CheckInput):
                        "time_of_day": TIMES[use["time_of_day"]], "situations": use["situations"]},
         "new": {"name": name, "brand": (body.brand or "").strip() or None, "category": body.category, "price": body.price, "main_effect": new_main,
                 "effects": [{"name": e, "weight": w} for e, w in sorted(profile.items(), key=lambda x: -x[1])][:3],
-                "items": _display_items(items, names, tags)},
+                "items": _display_items(items, names, tags),
+                "key_ingredients": key_ingredient_lines(items, tags, roles)},
         "closest": ({"id": closest["id"], "name": closest["name"], "brand": closest["brand"],
                      "category": closest["category"], "main_effect": closest["main_effect"],
                      "items": _display_items(closest["items"], names, tags)} if closest else None),

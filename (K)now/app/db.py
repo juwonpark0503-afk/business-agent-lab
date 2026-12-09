@@ -141,6 +141,7 @@ ADDED_COLUMNS = [
     ("product", "created_on", "TEXT"),
     ("check_result", "volume", "TEXT"),
     ("check_result", "brand", "TEXT"),
+    ("ingredient", "role", "TEXT"),  # 성분이 하는 일 한 줄(제품 상세·확인 결과의 대표 성분에 보여준다)
     ("check_result", "thinking", "INTEGER NOT NULL DEFAULT 0"),  # '고민해 볼게요'를 누름(결정 전, 장부에 안 남김)  # 사려는 제품의 용량(예: 50ml). '샀어요'면 제품에 그대로 옮긴다
     ("product_ingredient", "below_1pct", "INTEGER NOT NULL DEFAULT 0"),
 ]
@@ -195,15 +196,15 @@ def seed_ingredients(conn: sqlite3.Connection) -> None:
     tag_ids = {r["name"]: r["id"] for r in conn.execute("SELECT id, name FROM tag")}
     for e in seed["ingredients"]:
         source = seed["sources"][e["src"]]
-        values = (e.get("en"), source, int(e.get("unsure", False)), int(e.get("pres", False)))
+        values = (e.get("en"), source, int(e.get("unsure", False)), int(e.get("pres", False)), e.get("role"))
         row = conn.execute("SELECT id FROM ingredient WHERE name_ko = ?", (e["ko"],)).fetchone()
         if row:
             ing_id = row["id"]
-            conn.execute("UPDATE ingredient SET name_en=?, source=?, is_uncertain=?, is_preservative=? WHERE id=?",
+            conn.execute("UPDATE ingredient SET name_en=?, source=?, is_uncertain=?, is_preservative=?, role=? WHERE id=?",
                          (*values, ing_id))
         else:
             ing_id = conn.execute(
-                "INSERT INTO ingredient (name_ko, name_en, source, is_uncertain, is_preservative) VALUES (?,?,?,?,?)",
+                "INSERT INTO ingredient (name_ko, name_en, source, is_uncertain, is_preservative, role) VALUES (?,?,?,?,?,?)",
                 (e["ko"], *values)).lastrowid
         # 별칭과 태그는 시드 내용으로 다시 채운다.
         conn.execute("DELETE FROM ingredient_alias WHERE ingredient_id = ?", (ing_id,))
@@ -225,6 +226,11 @@ def load_lookup(conn: sqlite3.Connection) -> tuple[dict[str, int], set[int]]:
         names[r["ingredient_id"]].append(r["alias"])
     preservatives = {r["id"] for r in conn.execute("SELECT id FROM ingredient WHERE is_preservative = 1")}
     return build_lookup(list(names.items())), preservatives
+
+
+def load_roles(conn: sqlite3.Connection) -> dict[int, str]:
+    """성분 id -> 하는 일 한 줄(대표 성분 설명)."""
+    return {r["id"]: r["role"] for r in conn.execute("SELECT id, role FROM ingredient WHERE role IS NOT NULL")}
 
 
 def load_tags(conn: sqlite3.Connection) -> dict[int, dict[str, list[str]]]:

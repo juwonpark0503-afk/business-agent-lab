@@ -8,8 +8,8 @@ from pydantic import BaseModel
 from app.core import config
 from app.core.dictionary import analyze, find
 from app.core import overlap
-from app.core.overlap import add_months, effect_profile, product_main_effect
-from app.db import connect, latest_skin, load_lookup, load_tags
+from app.core.overlap import add_months, effect_profile, key_ingredients, product_main_effect
+from app.db import connect, latest_skin, load_lookup, load_roles, load_tags
 
 router = APIRouter(prefix="/api")
 
@@ -275,12 +275,19 @@ def last_touched(row) -> date | None:
     return None
 
 
+def key_ingredient_lines(items: list[dict], tags: dict, roles: dict[int, str]) -> list[dict]:
+    """화면에 보여줄 대표 성분: 전성분에 적힌 이름, 하는 일 한 줄, 기능성 고시 성분인지."""
+    return [{"name": k["raw_name"], "role": roles.get(k["ingredient_id"], ""), "claimed": k["claimed"]}
+            for k in key_ingredients(items, tags)]
+
+
 def load_owned(conn, profile_id: int) -> list[dict]:
     """프로필의 보유 제품을 비교·표시에 필요한 내용과 함께 읽는다(선반과 확인하기가 함께 쓴다)."""
     today = date.today()
     skin = latest_skin(conn, profile_id)
     skin_type = skin["skin_type"] if skin else None
     tags = load_tags(conn)
+    roles = load_roles(conn)
     rows = conn.execute(
         "SELECT p.*, c.name AS category FROM product p JOIN category c ON c.id = p.category_id"
         " WHERE p.profile_id = ? ORDER BY c.id, p.id", (profile_id,)).fetchall()
@@ -314,6 +321,7 @@ def load_owned(conn, profile_id: int) -> list[dict]:
             "dormant": dormant,                                            # 지금 피부와 안 맞음(흐리게)
             "asleep": overlap.is_asleep(touched, today, dormant),           # 6개월 이상 안 씀(먼지 선)
             "last_touched": touched.isoformat() if touched else None,
+            "key_ingredients": key_ingredient_lines(items, tags, roles),
             "items": items,
         })
     return result

@@ -73,6 +73,27 @@ def claimed_effect(items: list[dict], tags_of: dict[int, dict]) -> str | None:
     return None
 
 
+def key_ingredients(items: list[dict], tags_of: dict[int, dict], count: int | None = None) -> list[dict]:
+    """대표 성분: 효능을 내는 성분 중 앞쪽 몇 개(2026-12-10 사용자 결정).
+
+    - 정제수·증점제처럼 효능 태그가 없는 성분, 글라이콜 같은 바탕 성분, 사전에 없는 성분은 뺀다.
+    - 1% 기준선 위이면서 전성분 앞쪽(가중치 2 이상, 10번째까지)에 있는 기능성 고시 성분(제품이 내세우는 성분)을
+      먼저, 그다음 전성분 앞쪽(많이 든) 순서. (보존제가 없어 기준선이 안 생기는 제품에서 아데노신처럼
+      조금 넣는 성분이 맨 앞에 오지 않게 앞쪽 조건을 둔다.)
+    """
+    count = config.KEY_INGREDIENT_COUNT if count is None else count
+    picked = []
+    for it in items:
+        tags = tags_of.get(it["ingredient_id"]) if it["ingredient_id"] is not None else None
+        if not tags or not tags.get("효능") or tags.get("바탕"):
+            continue
+        claimed = (bool(tags.get("고시")) and not it["below_1pct"]
+                   and weight(it["position"], it["below_1pct"]) >= config.POSITION_WEIGHTS[-1][1])
+        picked.append({**it, "effects": tags["효능"], "claimed": claimed})
+    picked.sort(key=lambda x: (not x["claimed"], x["position"]))  # 고시 성분 먼저, 그다음 앞쪽
+    return picked[:count]
+
+
 def product_main_effect(items: list[dict], tags_of: dict[int, dict], profile: dict[str, float] | None = None) -> str | None:
     """제품의 주력 효능(병 속 액체 색). 내세우는 효능(기능성 고시 성분)이 있으면 그것,
     없으면 효능 가중치 합이 가장 큰 효능."""
