@@ -7,6 +7,32 @@ const menu = $("profile-menu");
 
 function showMsg(text) { $("msg").textContent = text; }
 
+// ---- 입력 칸 도우미(제품 올리기·확인하기 공통) ----
+// 가격: 숫자만 남기고 천 단위 쉼표를 붙인다. 예: "32000" -> "32,000"
+const withCommas = (v) => {
+  const digits = String(v ?? "").replace(/[^\d]/g, "");
+  return digits ? Number(digits).toLocaleString("ko-KR") : "";
+};
+// 용량: 숫자만 적으면 ml를 붙인다. "30g"처럼 단위를 적으면 그대로(서버도 같은 규칙)
+const withMl = (v) => {
+  const t = String(v ?? "").replace(/\s/g, "");
+  return /^\d+(\.\d+)?$/.test(t) ? t + "ml" : t;
+};
+// 가격 칸은 입력하는 동안 바로 쉼표를 붙인다. 쉼표가 늘어도 커서가 같은 숫자 뒤에 있게 한다.
+document.addEventListener("input", (e) => {
+  const el = e.target;
+  if (el.tagName !== "INPUT" || el.name !== "price") return;
+  const digitsBefore = el.value.slice(0, el.selectionStart).replace(/[^\d]/g, "").length;
+  el.value = withCommas(el.value);
+  let pos = 0;
+  for (let seen = 0; pos < el.value.length && seen < digitsBefore; pos++) if (/\d/.test(el.value[pos])) seen++;
+  el.setSelectionRange(pos, pos);
+});
+// 용량 칸은 다 적고 다른 칸으로 넘어가면 ml를 붙인다
+document.addEventListener("change", (e) => {
+  if (e.target.tagName === "INPUT" && e.target.name === "volume") e.target.value = withMl(e.target.value);
+});
+
 // 하단 메뉴: 눌린 화면만 보이게 한다.
 document.querySelectorAll(".tabs button").forEach((btn) => {
   btn.addEventListener("click", () => {

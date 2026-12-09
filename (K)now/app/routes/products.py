@@ -103,6 +103,18 @@ class NewProduct(BaseModel):
     concentrations: list[Concentration] = []
 
 
+def clean_volume(value: str | None) -> str | None:
+    """용량: 숫자만 적으면 ml를 붙인다(예: "50" -> "50ml"). "30g"처럼 단위를 적었으면 그대로."""
+    v = (value or "").strip().replace(" ", "")
+    if not v:
+        return None
+    try:
+        float(v)
+        return v + "ml"
+    except ValueError:
+        return v
+
+
 def _check_date(value: str | None, label: str) -> str | None:
     if not value:
         return None
@@ -158,7 +170,7 @@ def _save(conn, profile_id: int, body: NewProduct, product_id: int | None = None
         conc_ids.append((ing, c.percent))
 
     fields = {"category_id": cat["id"], "name": name, "brand": (body.brand or "").strip() or None, "price": body.price,
-              "volume": (body.volume or "").strip() or None, "opened_on": opened, "expires_on": expires,
+              "volume": clean_volume(body.volume), "opened_on": opened, "expires_on": expires,
               "pao_months": body.pao_months, "skin_use": body.skin_use, "season": body.season,
               "time_of_day": body.time_of_day, "situations": ",".join(body.situations),
               "raw_ingredients": body.raw_ingredients, "container": container}

@@ -12,7 +12,8 @@ checkForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = new FormData(checkForm);
   const price = String(f.get("price")).replace(/[^\d]/g, "");
-  const body = { name: f.get("name"), price: price ? Number(price) : null, volume: f.get("volume"), category: f.get("category"),
+  const body = { name: f.get("name"), brand: f.get("brand"), price: price ? Number(price) : null, volume: withMl(f.get("volume")),
+                 category: f.get("category"),
                  raw_ingredients: f.get("raw_ingredients") };
   const res = await fetch(`/api/profiles/${currentId}/check`, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
@@ -168,8 +169,8 @@ async function decide(d, decision) {
   } else {
     resetCheck();
     await loadShelf();
-    openEdit(data.product_id); // 브랜드, 개봉일, 사용 기한 등을 이어서 넣을 수 있게
-    showMsg(`"${d.new.name}"을 선반에 올리고 장부에 들임으로 적었어요. 브랜드와 날짜도 넣어 주세요.`);
+    openEdit(data.product_id); // 개봉일, 사용 기한 등을 이어서 넣을 수 있게
+    showMsg(`"${d.new.name}"을 선반에 올리고 장부에 들임으로 적었어요. ${d.new.brand ? "" : "브랜드와 "}날짜도 넣어 주세요.`);
   }
 }
 
@@ -194,7 +195,7 @@ async function loadThinking() {
   const box = $("thinking");
   box.hidden = list.length === 0;
   box.innerHTML = list.length ? `<p class="revisits-title">고민 중인 제품</p>` + list.map((r) => `
-    <div class="revisit-row"><span>${esc(r.product_name)} <span class="muted small">${esc(r.checked_on)} 확인 · ${esc(r.verdict)}</span></span>
+    <div class="revisit-row"><span>${r.brand ? esc(r.brand) + " " : ""}${esc(r.product_name)} <span class="muted small">${esc(r.checked_on)} 확인 · ${esc(r.verdict)}</span></span>
       <span class="decide-buttons">
         <button class="small link" data-stop="${r.id}">목록에서 빼기</button>
         <button class="small" data-think="${r.id}">다시 확인하기</button>
@@ -210,7 +211,8 @@ async function loadThinking() {
     document.querySelectorAll(".tabs button").forEach((t) => t.classList.toggle("active", t.dataset.view === "check"));
     resetCheck();
     checkForm.elements.name.value = r.product_name;
-    checkForm.elements.price.value = r.price ?? "";
+    checkForm.elements.brand.value = r.brand ?? "";
+    checkForm.elements.price.value = withCommas(r.price);
     checkForm.elements.volume.value = r.volume ?? "";
     checkForm.elements.category.value = r.category ?? "세럼";
     checkForm.elements.raw_ingredients.value = r.raw_ingredients;
@@ -235,7 +237,8 @@ async function loadRevisits() {
     document.querySelectorAll(".tabs button").forEach((t) => t.classList.toggle("active", t.dataset.view === "check"));
     resetCheck();
     checkForm.elements.name.value = r.product_name;
-    checkForm.elements.price.value = r.price ?? "";
+    checkForm.elements.brand.value = r.brand ?? "";
+    checkForm.elements.price.value = withCommas(r.price);
     checkForm.elements.volume.value = r.volume ?? "";
     checkForm.elements.category.value = r.category ?? "세럼";
     checkForm.elements.raw_ingredients.value = r.raw_ingredients;

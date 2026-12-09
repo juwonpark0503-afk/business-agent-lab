@@ -123,3 +123,10 @@ def test_피부_기록과_휴면_잠자는_자산(tmp_path, monkeypatch):
         assert not plain["dormant"] and plain["asleep"]
         c.patch(f"/api/products/{plain['id']}/remaining", json={"pct": 80})  # 남은 양을 바꾸면 깨어남
         assert not c.get(f"/api/profiles/{pid}/products").json()[1]["asleep"]
+
+
+def test_용량은_숫자만_적으면_ml():
+    from app.routes.products import clean_volume
+    assert clean_volume("50") == "50ml" and clean_volume(" 7.5 ") == "7.5ml"
+    assert clean_volume("30g") == "30g" and clean_volume("50ml") == "50ml"
+    assert clean_volume("") is None and clean_volume(None) is None

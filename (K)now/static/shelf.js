@@ -214,7 +214,7 @@ async function openEdit(id) {
   $("add-title").textContent = "정보 고치기";
   $("add-submit").textContent = "고친 내용 저장하기";
   for (const k of ["category", "name", "brand", "volume", "opened_on", "expires_on", "raw_ingredients"]) form.elements[k].value = p[k] ?? "";
-  form.elements.price.value = p.price ?? "";
+  form.elements.price.value = withCommas(p.price);
   form.elements.pao_months.value = p.pao_months ?? "";
   if (p.container) form.elements.container.value = p.container;
   $("f-container-wrap").hidden = p.category !== "크림";
@@ -302,7 +302,7 @@ form.addEventListener("submit", async (e) => {
   const body = {
     category: f.get("category"),
     container: f.get("category") === "크림" ? f.get("container") : null,
-    name: f.get("name"), brand: f.get("brand"), volume: f.get("volume"),
+    name: f.get("name"), brand: f.get("brand"), volume: withMl(f.get("volume")),
     price: price ? Number(price) : null,
     opened_on: f.get("opened_on") || null, expires_on: f.get("expires_on") || null,
     pao_months: f.get("pao_months") ? Number(f.get("pao_months")) : null,
