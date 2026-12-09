@@ -231,6 +231,14 @@ def load_tags(conn: sqlite3.Connection) -> dict[int, dict[str, list[str]]]:
     for r in conn.execute("SELECT it.ingredient_id, t.name, t.kind FROM ingredient_tag it"
                           " JOIN tag t ON t.id = it.tag_id ORDER BY t.id"):
         tags.setdefault(r["ingredient_id"], {"효능": [], "특성": []})[r["kind"]].append(r["name"])
+    # 주력 효능 규칙에 쓰는 표시(app/core/config.py): "고시" = 기능성 고시 성분의 효능, "바탕" = 바탕 성분(글라이콜류)
+    from app.core import config
+    for r in conn.execute("SELECT id, name_ko, source FROM ingredient"):
+        claimed = config.CLAIMED_SOURCES.get(r["source"])
+        if claimed:
+            tags.setdefault(r["id"], {"효능": [], "특성": []})["고시"] = claimed
+        if r["name_ko"] in config.BASE_INGREDIENTS:
+            tags.setdefault(r["id"], {"효능": [], "특성": []})["바탕"] = True
     return tags
 
 

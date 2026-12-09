@@ -6,6 +6,10 @@ def test_쉼표와_줄바꿈으로_나눈다():
     assert split_ingredients("정제수, 글리세린\n부틸렌글라이콜,") == ["정제수", "글리세린", "부틸렌글라이콜"]
 
 
+def test_세미콜론으로도_나눈다():
+    assert split_ingredients("정제수;나이아신아마이드; 1,2-헥산다이올") == ["정제수", "나이아신아마이드", "1,2-헥산다이올"]
+
+
 def test_머리말과_끝_마침표를_지운다():
     assert split_ingredients("전성분 : 정제수, 글리세린.") == ["정제수", "글리세린"]
     assert split_ingredients("[전성분] 정제수") == ["정제수"]

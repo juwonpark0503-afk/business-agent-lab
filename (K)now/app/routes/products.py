@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from app.core import config
 from app.core.dictionary import analyze, find
 from app.core import overlap
-from app.core.overlap import add_months, effect_profile, main_effect
+from app.core.overlap import add_months, effect_profile, product_main_effect
 from app.db import connect, latest_skin, load_lookup, load_tags
 
 router = APIRouter(prefix="/api")
@@ -49,7 +49,7 @@ def preview(body: Text):
     return {
         "count": len(items),
         "unknown": sum(1 for it in items if it["ingredient_id"] is None),
-        "main_effect": main_effect(profile),
+        "main_effect": product_main_effect(items, tags, profile),
         "effects": _sorted_effects(profile),
         "use": use,
         # 핵심 성분 농도를 고를 때 쓸 이름(사전에서 찾은 성분만)
@@ -295,7 +295,7 @@ def load_owned(conn, profile_id: int) -> list[dict]:
             "season": r["season"], "season_label": SEASONS.get(r["season"], ""),
             "time_of_day": r["time_of_day"], "time_label": TIMES.get(r["time_of_day"], ""),
             "situations": _split(r["situations"]),
-            "main_effect": main_effect(profile), "effects": _sorted_effects(profile)[:3],
+            "main_effect": product_main_effect(items, tags, profile), "effects": _sorted_effects(profile)[:3],
             "remaining": remaining, "remaining_estimated": estimated,
             "days_left": days_left,
             "expiry_soon": days_left is not None and days_left <= config.EXPIRY_SOON_DAYS,

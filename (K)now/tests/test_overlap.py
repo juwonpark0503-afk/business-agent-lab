@@ -3,7 +3,7 @@
 기준값은 바뀔 수 있으므로 숫자를 직접 쓰지 않고 config에서 읽어 비교한다.
 """
 from app.core import config
-from app.core.overlap import (effect_profile, main_effect, recommend_season, recommend_situations, recommend_skin,
+from app.core.overlap import (claimed_effect, effect_profile, main_effect, product_main_effect, recommend_season, recommend_situations, recommend_skin,
                               recommend_time, weight)
 
 # 가짜 사전: 1=히알루론산(수분), 2=나이아신아마이드(미백·톤), 3=시어버터(보습, 유분·밀폐), 4=페녹시에탄올(태그 없음)
@@ -33,6 +33,30 @@ def test_효능_분포와_주력_효능():
     profile = effect_profile(its, TAGS)
     assert profile == {"미백·톤": weight(1, False), "수분": weight(3, True)}
     assert main_effect(profile) == "미백·톤"
+
+
+# 바탕 성분(글라이콜, 수분 태그)과 기능성 고시 성분(미백)을 더한 가짜 사전
+TAGS_RULES = {**TAGS, 20: {"효능": ["수분"], "특성": [], "바탕": True},
+              21: {"효능": ["미백·톤", "장벽"], "특성": [], "고시": "미백·톤"},
+              22: {"효능": ["진정"], "특성": []}}
+
+
+def test_바탕_성분은_효능_점수에_비율만큼만():
+    its = items(20, 1)
+    expected = weight(2, False) + weight(1, False) * config.BASE_EFFECT_WEIGHT
+    assert effect_profile(its, TAGS_RULES) == {"수분": expected}
+
+
+def test_기능성_고시_성분이_1퍼센트_위에_있으면_주력_효능():
+    # 진정 성분이 훨씬 많아도, 미백 고시 성분이 기준선 위에 있으면 주력은 미백·톤 (구달 청귤 잡티케어 세럼)
+    its = items(22, 22, 22, 22, 21, 22, 22)
+    assert main_effect(effect_profile(its, TAGS_RULES)) == "진정"
+    assert claimed_effect(its, TAGS_RULES) == "미백·톤"
+    assert product_main_effect(its, TAGS_RULES) == "미백·톤"
+    # 기준선 아래에만 있으면(아데노신처럼 조금 넣은 경우) 내세우는 효능으로 보지 않는다
+    its = items(22, 22, 21, line_after=2)
+    assert claimed_effect(its, TAGS_RULES) is None
+    assert product_main_effect(its, TAGS_RULES) == "진정"
 
 
 def test_사전에_없는_성분은_효능에_넣지_않는다():

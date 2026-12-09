@@ -12,7 +12,7 @@ _HEADER = re.compile(r"^\s*\[?\s*(전\s*성분|성분|ingredients?)\s*\]?\s*[:�
 def split_ingredients(text: str) -> list[str]:
     """전성분 텍스트를 성분 이름 목록으로 나눈다(순서 유지).
 
-    - 쉼표와 줄바꿈을 구분자로 쓴다.
+    - 쉼표, 세미콜론(;), 줄바꿈을 구분자로 쓴다. (세미콜론으로 적은 쇼핑몰도 있다. 예: 구달 청귤 잡티케어 세럼)
     - 괄호 안의 쉼표는 나누지 않는다. 예: "병풀추출물(10,000ppm)"
     - 숫자 사이의 쉼표도 나누지 않는다. 예: "1,2-헥산다이올"
     """
@@ -25,7 +25,7 @@ def split_ingredients(text: str) -> list[str]:
             depth = max(0, depth - 1)
         is_digit_comma = (ch == "," and 0 < i < len(text) - 1
                           and text[i - 1].isdigit() and text[i + 1].isdigit())
-        if ch in ",\n" and depth == 0 and not is_digit_comma:
+        if ch in ",;；\n" and depth == 0 and not is_digit_comma:
             parts.append("".join(buf))
             buf = []
         else:

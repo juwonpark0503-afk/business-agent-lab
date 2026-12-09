@@ -275,6 +275,27 @@
     {"ko": "다시마추출물", "en": "Laminaria Japonica Extract", "aka": [], "tags": ["수분"], "src": "검토"},
     {"ko": "한련초잎추출물", "en": "Eclipta Prostrata Leaf Extract", "aka": ["한련초추출물"], "tags": ["항산화"], "src": "검토", "unsure": true},
     {"ko": "프룩토올리고사카라이드", "en": "Fructooligosaccharides", "aka": [], "tags": ["수분"], "src": "검토"},
-    {"ko": "포타슘하이알루로네이트", "en": "Potassium Hyaluronate", "aka": [], "tags": ["수분"], "src": "검토"}
+    {"ko": "포타슘하이알루로네이트", "en": "Potassium Hyaluronate", "aka": [], "tags": ["수분"], "src": "검토"},
+    {"ko": "탄제린추출물", "en": "Citrus Tangerina (Tangerine) Extract", "aka": ["청귤추출물", "탄제린껍질추출물"], "tags": ["항산화"], "src": "초안"},
+    {"ko": "메틸글루세스-20", "en": "Methyl Gluceth-20", "aka": [], "tags": ["수분"], "src": "초안"},
+    {"ko": "글리세레스-26", "en": "Glycereth-26", "aka": [], "tags": ["수분"], "src": "초안"},
+    {"ko": "아이리쉬모스추출물", "en": "Chondrus Crispus Extract", "aka": [], "tags": ["수분"], "src": "초안"},
+    {"ko": "사탕수수추출물", "en": "Saccharum Officinarum (Sugarcane) Extract", "aka": [], "tags": ["각질"], "src": "초안", "unsure": true},
+    {"ko": "하이드롤라이즈드호호바에스터", "en": "Hydrolyzed Jojoba Esters", "aka": [], "tags": ["보습"], "src": "초안"},
+    {"ko": "베르가모트오일", "en": "Citrus Aurantium Bergamia (Bergamot) Fruit Oil", "aka": ["베르가모트열매오일"], "tags": ["향료", "자극 주의"], "src": "초안"},
+    {"ko": "인도멀구슬나무꽃추출물", "en": "Melia Azadirachta Flower Extract", "aka": [], "tags": ["진정", "트러블"], "src": "초안"},
+    {"ko": "인도멀구슬나무잎추출물", "en": "Melia Azadirachta Leaf Extract", "aka": [], "tags": ["진정", "트러블"], "src": "초안"},
+    {"ko": "홀리바질잎추출물", "en": "Ocimum Sanctum Leaf Extract", "aka": [], "tags": ["항산화", "진정"], "src": "초안"},
+    {"ko": "울금뿌리추출물", "en": "Curcuma Longa (Turmeric) Root Extract", "aka": ["강황뿌리추출물"], "tags": ["항산화", "진정"], "src": "초안"},
+    {"ko": "참산호말추출물", "en": "Corallina Officinalis Extract", "aka": [], "tags": ["수분"], "src": "초안"},
+    {"ko": "레몬껍질오일", "en": "Citrus Limon (Lemon) Peel Oil", "aka": ["레몬오일"], "tags": ["향료", "자극 주의"], "src": "초안"},
+    {"ko": "일랑일랑꽃오일", "en": "Cananga Odorata Flower Oil", "aka": ["일랑일랑오일"], "tags": ["향료", "자극 주의"], "src": "초안"},
+    {"ko": "오렌지껍질오일", "en": "Citrus Aurantium Dulcis (Orange) Peel Oil", "aka": ["오렌지오일", "스위트오렌지껍질오일"], "tags": ["향료", "자극 주의"], "src": "초안"},
+    {"ko": "유칼립투스잎추출물", "en": "Eucalyptus Globulus Leaf Extract", "aka": [], "tags": ["진정"], "src": "초안", "unsure": true},
+    {"ko": "호장근뿌리추출물", "en": "Polygonum Cuspidatum Root Extract", "aka": [], "tags": ["항산화", "진정"], "src": "초안"},
+    {"ko": "콜레스-24", "en": "Choleth-24", "aka": [], "tags": [], "src": "초안"},
+    {"ko": "소듐파이테이트", "en": "Sodium Phytate", "aka": [], "tags": [], "src": "초안"},
+    {"ko": "말토덱스트린", "en": "Maltodextrin", "aka": [], "tags": [], "src": "초안"},
+    {"ko": "사카라이드하이드롤리세이트", "en": "Saccharide Hydrolysate", "aka": [], "tags": ["수분"], "src": "초안"}
   ]
 }

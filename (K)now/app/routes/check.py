@@ -109,7 +109,7 @@ def check(profile_id: int, body: CheckInput):
         # 사려는 제품: 쓰는 시기는 전성분으로 추천한 값을 쓴다(사용자 결정 3A)
         use = recommend_use(conn, items, tags)
         profile = overlap.effect_profile(items, tags)
-        new_main = overlap.main_effect(profile)
+        new_main = overlap.product_main_effect(items, tags, profile)
         new = {"items": items, "category": body.category, "skin_use": use["skin_use"], "tags_of": tags}
 
         # 내 선반의 제품 하나하나와 비교
