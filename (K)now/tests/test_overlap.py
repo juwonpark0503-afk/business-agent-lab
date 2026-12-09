@@ -57,6 +57,9 @@ def test_기능성_고시_성분이_1퍼센트_위에_있으면_주력_효능():
     profile = effect_profile(its, TAGS_RULES)
     assert profile["미백·톤"] == weight(5, False) * config.CLAIMED_EFFECT_FACTOR
     assert profile["장벽"] == weight(5, False)
+    # 전성분 뒤쪽(5번째 다음)이면 내세우는 효능으로 보지 않는다(아누아: 수분 세럼에 나이아신아마이드 7번째)
+    its = items(22, 22, 22, 22, 22, 22, 21)
+    assert claimed_effect(its, TAGS_RULES) is None
     # 기준선 아래에만 있으면(아데노신처럼 조금 넣은 경우) 내세우는 효능으로 보지 않는다
     its = items(22, 22, 21, line_after=2)
     assert claimed_effect(its, TAGS_RULES) is None

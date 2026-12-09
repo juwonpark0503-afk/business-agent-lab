@@ -244,3 +244,10 @@ button.link { border: 0; padding: 4px 2px; text-decoration: underline; text-unde
 .key-ings li { display: flex; flex-direction: column; gap: 1px; line-height: 1.4; }
 .key-name { font-size: 14.5px; font-weight: 700; word-break: keep-all; overflow-wrap: anywhere; }
 .key-role { font-size: 13px; color: #6b7280; }
+
+/* 쓰는 시기 추천 문장(제품 올리기): 항목 이름 / 추천 값 + 이유 */
+.use-reasons { display: grid; grid-template-columns: auto 1fr; gap: 10px 14px; margin: 0; font-size: 14px; }
+.use-reasons dt { color: #6b7280; padding-top: 1px; }
+.use-reasons dd { margin: 0; display: flex; flex-direction: column; gap: 2px; line-height: 1.45; }
+.use-group details summary { font-size: 13px; color: #6b7280; margin-bottom: 8px; }
+.use-group details[open] { display: flex; flex-direction: column; gap: 12px; }

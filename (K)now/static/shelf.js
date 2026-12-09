@@ -211,6 +211,7 @@ function openAdd() {
   $("f-conc").innerHTML = "";
   $("f-container-wrap").hidden = true;
   document.querySelectorAll('.use-group input + span').forEach((s) => (s.dataset.rec = ""));
+  showUseReasons(null);
   showView("add");
   showMsg("");
   window.scrollTo(0, 0);
@@ -265,12 +266,12 @@ $("f-ingredients").addEventListener("input", () => {
 });
 async function previewIngredients(pickSeason = true) {
   const text = $("f-ingredients").value;
-  if (!text.trim()) { $("f-preview").textContent = ""; return; }
+  if (!text.trim()) { $("f-preview").textContent = ""; showUseReasons(null); return; }
   const res = await fetch("/api/products/preview", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }),
   });
   const data = await res.json();
-  if (!res.ok) { $("f-preview").textContent = data.detail; return; }
+  if (!res.ok) { $("f-preview").textContent = data.detail; showUseReasons(null); return; }
   $("f-preview").textContent = `성분 ${data.count}개를 읽었어요` +
     (data.unknown ? ` (사전에 없는 성분 ${data.unknown}개)` : "") +
     ` · 주력 효능: ${data.main_effect ?? "모름"}`;
@@ -286,7 +287,31 @@ async function previewIngredients(pickSeason = true) {
     c.nextElementSibling.dataset.rec = rec ? "추천" : "";
     if (pickSeason) c.checked = rec;
   });
+  showUseReasons(data.use);
+  // 고치는 중이라 이미 고른 값이 추천과 다르면 고른 값이 보이게 펼친다
+  if (!pickSeason) $("f-use-pick").open = useDiffers(data.use);
   $("f-known").innerHTML = data.known_names.map((n) => `<option value="${esc(n)}">`).join("");
+}
+
+// 쓰는 시기 추천을 문장으로: "피부 상태  피부 상관없이 — 앞쪽에 무거운 유분 성분이 없어서 …"
+function showUseReasons(use) {
+  $("f-use-empty").hidden = !!use;
+  $("f-use-reasons").hidden = !use;
+  if (!use) { $("f-use-reasons").innerHTML = ""; $("f-use-pick").open = false; return; }
+  const label = (k) => form.querySelector(`input[name="${k}"][value="${use[k]}"]`).nextElementSibling.textContent;
+  const rows = [
+    ["피부 상태", label("skin_use"), use.reasons.skin_use],
+    ["계절", label("season"), use.reasons.season],
+    ["하루 중", label("time_of_day"), use.reasons.time_of_day],
+    ["상황", use.situations.join(", ") || "따로 없음", use.reasons.situations],
+  ];
+  $("f-use-reasons").innerHTML = rows.map(([k, v, why]) =>
+    `<dt>${k}</dt><dd><strong>${esc(v)}</strong><span class="muted small">${esc(why)}</span></dd>`).join("");
+}
+function useDiffers(use) {
+  const f = new FormData(form);
+  const picked = f.getAll("situations").sort().join(",");
+  return ["skin_use", "season", "time_of_day"].some((k) => f.get(k) !== use[k]) || picked !== [...use.situations].sort().join(",");
 }
 
 $("f-conc-add").addEventListener("click", () => {

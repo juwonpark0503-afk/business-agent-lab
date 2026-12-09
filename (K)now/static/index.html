@@ -83,9 +83,14 @@
             placeholder="쇼핑몰의 전성분을 통째로 붙여넣어 주세요. 예: 정제수, 글리세린, 나이아신아마이드, ..."></textarea>
         </label>
         <p id="f-preview" class="muted small"></p>
-        <!-- 쓰는 시기: 전성분을 읽으면 하나씩 추천해 고르고 "추천" 표시를 붙인다. 바꿀 수 있다. -->
+        <!-- 쓰는 시기: 전성분을 읽으면 추천과 이유를 문장으로 보여주고 그대로 골라 둔다.
+             성분을 몰라도 되게, 직접 고르는 칸은 접어 둔다(2026-12-10 사용자 요청). -->
         <div class="use-group">
           <p class="use-title">쓰는 시기</p>
+          <p id="f-use-empty" class="muted small">전성분을 붙여넣으면 언제 쓰면 좋은지 알려드려요.</p>
+          <dl id="f-use-reasons" class="use-reasons" hidden></dl>
+          <details id="f-use-pick">
+          <summary>추천과 다르게 고르기</summary>
           <fieldset><legend>피부 상태</legend>
             <label class="radio"><input type="radio" name="skin_use" value="very_dry"> <span>아주 건조할 때</span></label>
             <label class="radio"><input type="radio" name="skin_use" value="dry"> <span>건조할 때</span></label>
@@ -108,6 +113,7 @@
             <label class="radio"><input type="checkbox" name="situations" value="각질 정리할 때"> <span>각질 정리할 때</span></label>
             <label class="radio"><input type="checkbox" name="situations" value="트러블 날 때"> <span>트러블 날 때</span></label>
           </fieldset>
+          </details>
         </div>
         <details>
           <summary>핵심 성분 농도 (아는 경우만)</summary>

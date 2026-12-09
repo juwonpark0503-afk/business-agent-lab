@@ -62,10 +62,11 @@ def main_effect(profile: dict[str, float]) -> str | None:
 
 def claimed_effect(items: list[dict], tags_of: dict[int, dict]) -> str | None:
     """제품이 내세우는 효능: 식약처 기능성 고시 성분(나이아신아마이드, 알부틴, 아데노신 등)이
-    1% 기준선 위에 있으면 그 효능. 여러 개면 전성분에서 앞쪽(많이 든) 성분의 효능. 없으면 None.
-    (아데노신처럼 0.04%만 넣는 성분은 보통 기준선 아래라 여기에 걸리지 않는다.)"""
+    1% 기준선 위이면서 전성분 앞쪽(config.CLAIMED_MAX_POSITION번째 안)에 있으면 그 효능.
+    여러 개면 앞쪽(많이 든) 성분의 효능. 없으면 None.
+    (수분 세럼에 나이아신아마이드를 조금 넣어 기능성 인증만 받은 경우는 뒤쪽이라 걸리지 않는다.)"""
     for it in items:
-        if it["below_1pct"] or it["ingredient_id"] is None:
+        if it["below_1pct"] or it["ingredient_id"] is None or it["position"] > config.CLAIMED_MAX_POSITION:
             continue
         effect = tags_of.get(it["ingredient_id"], {}).get("고시")
         if effect:
@@ -102,7 +103,7 @@ def product_main_effect(items: list[dict], tags_of: dict[int, dict], profile: di
     return claimed_effect(items, tags_of) or main_effect(profile)
 
 
-def _has_trait(it: dict, tags_of: dict[int, dict], trait: str) -> bool:
+def has_trait(it: dict, tags_of: dict[int, dict], trait: str) -> bool:
     return it["ingredient_id"] is not None and trait in tags_of.get(it["ingredient_id"], {}).get("특성", [])
 
 
@@ -113,7 +114,7 @@ def recommend_skin(items: list[dict], tags_of: dict[int, dict]) -> str:
     유분이 앞쪽에 없고 주력 효능이 피지·모공·트러블이면 유분 많은 피부를 위해 만든 제품이다.
     유분 없는 수분 제품은 건성 피부에도 쓰므로 '피부 상관없이'다.
     """
-    oils = sum(1 for it in items if it["position"] <= config.OIL_FRONT and _has_trait(it, tags_of, "유분·밀폐"))
+    oils = sum(1 for it in items if it["position"] <= config.OIL_FRONT and has_trait(it, tags_of, "유분·밀폐"))
     if oils >= config.VERY_DRY_MIN_OILS:
         return "very_dry"
     if oils >= config.DRY_MIN_OILS:
@@ -151,7 +152,7 @@ def recommend_situations(items: list[dict], tags_of: dict[int, dict]) -> list[st
     top = main_effect(profile)
     if top is None:
         return []
-    irritant = any(not it["below_1pct"] and _has_trait(it, tags_of, "자극 주의") for it in items)
+    irritant = any(not it["below_1pct"] and has_trait(it, tags_of, "자극 주의") for it in items)
     result = []
     for situation, effects in config.SITUATION_EFFECTS.items():
         strongest = max(profile.get(e, 0.0) for e in effects)

@@ -17,7 +17,12 @@ def test_미리_읽기(tmp_path, monkeypatch):
     with client(tmp_path, monkeypatch) as c:
         data = c.post("/api/products/preview", json={"text": SERUM}).json()
         assert data["count"] == 6
-        assert set(data["use"]) == {"skin_use", "season", "time_of_day", "situations"}
+        assert set(data["use"]) == {"skin_use", "season", "time_of_day", "situations", "reasons"}
+        # 성분을 모르는 사람도 알 수 있게 네 가지 모두 이유 문장을 준다
+        assert all(data["use"]["reasons"][k] for k in ("skin_use", "season", "time_of_day", "situations"))
+        retinol = c.post("/api/products/preview", json={"text": "정제수, 시어버터, 스쿠알란, 글리세린, 레티놀, 페녹시에탄올"}).json()
+        assert retinol["use"]["time_of_day"] == "pm" and "레티놀" in retinol["use"]["reasons"]["time_of_day"]
+        assert "시어버터" in retinol["use"]["reasons"]["skin_use"]
         assert data["main_effect"] is not None
         assert c.post("/api/products/preview", json={"text": "  "}).status_code == 400
 

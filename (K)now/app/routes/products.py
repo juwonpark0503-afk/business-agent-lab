@@ -1,5 +1,6 @@
 """제품 API: 전성분 미리 읽기, 선반에 올리기, 정보 고치기, 선반 보기, 남은 양 조절,
 다 썼어요(장부에 비움), 잘못 올렸어요(지우기)."""
+import re
 from datetime import date, timedelta
 
 from fastapi import APIRouter, HTTPException
@@ -64,15 +65,55 @@ def _ids(conn, names: list[str]) -> set[int]:
 
 
 def recommend_use(conn, items: list[dict], tags: dict) -> dict:
-    """쓰는 시기 네 가지 추천. 계산은 app/core/overlap.py, 기준은 app/core/config.py."""
+    """쓰는 시기 네 가지 추천과 그 이유. 계산은 app/core/overlap.py, 기준은 app/core/config.py."""
     skin = overlap.recommend_skin(items, tags)
-    return {
+    pm_any, pm_acid, am = _ids(conn, config.PM_ANYWHERE), _ids(conn, config.PM_ABOVE_1PCT), _ids(conn, config.AM_INGREDIENTS)
+    use = {
         "skin_use": skin,
         "season": overlap.recommend_season(skin),
-        "time_of_day": overlap.recommend_time(items, _ids(conn, config.PM_ANYWHERE),
-                                              _ids(conn, config.PM_ABOVE_1PCT), _ids(conn, config.AM_INGREDIENTS)),
+        "time_of_day": overlap.recommend_time(items, pm_any, pm_acid, am),
         "situations": overlap.recommend_situations(items, tags),
     }
+    use["reasons"] = use_reasons(items, tags, use, pm_any | pm_acid, am)
+    return use
+
+
+def _plain(name: str) -> str:
+    """화면용 성분 이름: 괄호 속 함량 표기를 뺀다. 예: 나이아신아마이드(50,000 ppm) -> 나이아신아마이드"""
+    return re.sub(r"\s*[(\[].*?[)\]]", "", name).strip()
+
+
+def use_reasons(items: list[dict], tags: dict, use: dict, pm_ids: set[int], am_ids: set[int]) -> dict:
+    """쓰는 시기 추천 이유를 성분을 모르는 사람도 알 수 있는 문장으로 만든다(2026-12-10 사용자 요청).
+    추천 규칙과 같은 근거(앞쪽 유분 성분, 저녁·아침 성분, 효능 비율)를 그대로 말한다."""
+    oils = [_plain(it["raw_name"]) for it in items
+            if it["position"] <= config.OIL_FRONT and overlap.has_trait(it, tags, "유분·밀폐")]
+    skin = {
+        "very_dry": f"앞쪽에 유분 성분({', '.join(oils)})이 많아 리치해요. 피부가 아주 건조할 때 좋아요.",
+        "dry": f"앞쪽에 유분 성분({', '.join(oils)})이 있어 촉촉해요. 건조할 때 좋아요.",
+        "oily": f"{overlap.product_main_effect(items, tags)} 제품이고 무거운 유분이 없어요. 피부에 유분이 많을 때 좋아요.",
+        "all": "앞쪽에 무거운 유분 성분이 없어서 피부 상태와 상관없이 쓸 수 있어요.",
+    }[use["skin_use"]]
+    season = {"winter": "리치한 제품이라 겨울에 잘 맞아요.", "transition": "적당히 촉촉해서 환절기에 잘 맞아요.",
+              "summer": "산뜻해서 여름에 잘 맞아요.", "all": "계절과 상관없이 일 년 내내 써도 돼요."}[use["season"]]
+    if use["time_of_day"] == "pm":
+        name = next(_plain(it["raw_name"]) for it in items if it["ingredient_id"] in pm_ids)
+        time = f"{name} 성분이 들어 있어 저녁에 쓰세요. 피부가 햇빛에 예민해질 수 있어요."
+    elif use["time_of_day"] == "am":
+        name = next(_plain(it["raw_name"]) for it in items if it["ingredient_id"] in am_ids)
+        time = f"비타민C 성분({name})이 들어 있어 아침에 쓰면 낮 동안 항산화를 도와요."
+    else:
+        time = "밤에만 써야 하는 성분이 없어서 아침저녁 언제든 써도 돼요."
+    why = {"예민할 때": "진정·장벽 성분이 많아 피부가 예민할 때도 좋아요.",
+           "각질 정리할 때": "각질 성분이 많아 각질을 정리할 때 좋아요.",
+           "트러블 날 때": "트러블 성분이 많아 트러블이 났을 때 좋아요."}
+    situations = [why[x] for x in use["situations"]]
+    irritants = [_plain(it["raw_name"]) for it in items
+                 if not it["below_1pct"] and overlap.has_trait(it, tags, "자극 주의")]
+    if irritants:
+        situations.append(f"자극 주의 성분({', '.join(irritants[:3])})이 많이 들어 있어 예민할 때는 피하는 게 좋아요.")
+    return {"skin_use": skin, "season": season, "time_of_day": time,
+            "situations": " ".join(situations) or "특별히 맞춰 쓸 상황은 없어요."}
 
 
 def _split(text: str | None) -> list[str]:
