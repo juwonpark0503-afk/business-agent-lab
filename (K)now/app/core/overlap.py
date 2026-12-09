@@ -33,6 +33,8 @@ def effect_profile(items: list[dict], tags_of: dict[int, dict]) -> dict[str, flo
     성분 하나에 효능이 여러 개면 각 효능에 그 성분의 가중치를 모두 더한다.
     사전에 없는 성분(미분류)은 효능을 모르므로 넣지 않는다.
     바탕 성분(글라이콜류)은 거의 모든 제품에 들어가는 성분이라 config.BASE_EFFECT_WEIGHT만큼만 넣는다.
+    기능성 고시 성분이 1% 기준선 위에 있으면 그 고시 효능만 config.CLAIMED_EFFECT_FACTOR배로 센다
+    (제품이 내세우는 효능이 분포에도 드러나게).
     """
     profile: dict[str, float] = {}
     for it in items:
@@ -44,8 +46,10 @@ def effect_profile(items: list[dict], tags_of: dict[int, dict]) -> dict[str, flo
             w *= config.BASE_EFFECT_WEIGHT
             if w == 0:
                 continue
+        claimed = tags.get("고시") if not it["below_1pct"] else None
         for effect in tags.get("효능", []):
-            profile[effect] = profile.get(effect, 0.0) + w
+            factor = config.CLAIMED_EFFECT_FACTOR if effect == claimed else 1.0
+            profile[effect] = profile.get(effect, 0.0) + w * factor
     return profile
 
 

@@ -53,6 +53,10 @@ def test_기능성_고시_성분이_1퍼센트_위에_있으면_주력_효능():
     assert main_effect(effect_profile(its, TAGS_RULES)) == "진정"
     assert claimed_effect(its, TAGS_RULES) == "미백·톤"
     assert product_main_effect(its, TAGS_RULES) == "미백·톤"
+    # 효능 분포에서도 고시 효능만 배수로 센다(같은 성분의 다른 효능 '장벽'은 그대로)
+    profile = effect_profile(its, TAGS_RULES)
+    assert profile["미백·톤"] == weight(5, False) * config.CLAIMED_EFFECT_FACTOR
+    assert profile["장벽"] == weight(5, False)
     # 기준선 아래에만 있으면(아데노신처럼 조금 넣은 경우) 내세우는 효능으로 보지 않는다
     its = items(22, 22, 21, line_after=2)
     assert claimed_effect(its, TAGS_RULES) is None
