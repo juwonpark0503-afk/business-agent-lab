@@ -60,10 +60,11 @@ def test_안_사기로_함과_샀어요(tmp_path, monkeypatch):
         assert c.post(f"/api/checks/{r['id']}/decision", json={"decision": "샀어요"}).status_code == 409  # 두 번 기록 안 됨
 
         r = c.post(f"/api/profiles/{me}/check",
-                   json={"name": "산 세럼", "price": 25000, "category": "세럼", "raw_ingredients": HYDRA}).json()
+                   json={"name": "산 세럼", "price": 25000, "volume": "50ml", "category": "세럼", "raw_ingredients": HYDRA}).json()
         got = c.post(f"/api/checks/{r['id']}/decision", json={"decision": "샀어요"}).json()
         [p] = c.get(f"/api/profiles/{me}/products").json()
         assert p["id"] == got["product_id"] and p["name"] == "산 세럼" and p["price"] == 25000
+        assert p["volume"] == "50ml"  # 확인하기에서 넣은 용량이 선반 제품으로 옮겨진다
         with db.connect() as conn:
             ledger = [(x["kind"], x["product_name"], x["amount"]) for x in conn.execute(
                 "SELECT kind, product_name, amount FROM ledger_entry ORDER BY id")]

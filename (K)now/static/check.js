@@ -12,7 +12,7 @@ checkForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = new FormData(checkForm);
   const price = String(f.get("price")).replace(/[^\d]/g, "");
-  const body = { name: f.get("name"), price: price ? Number(price) : null, category: f.get("category"),
+  const body = { name: f.get("name"), price: price ? Number(price) : null, volume: f.get("volume"), category: f.get("category"),
                  raw_ingredients: f.get("raw_ingredients") };
   const res = await fetch(`/api/profiles/${currentId}/check`, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
@@ -195,6 +195,7 @@ async function loadRevisits() {
     resetCheck();
     checkForm.elements.name.value = r.product_name;
     checkForm.elements.price.value = r.price ?? "";
+    checkForm.elements.volume.value = r.volume ?? "";
     checkForm.elements.category.value = r.category ?? "세럼";
     checkForm.elements.raw_ingredients.value = r.raw_ingredients;
     loadRevisits();

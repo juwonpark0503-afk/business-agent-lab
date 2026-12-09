@@ -139,6 +139,7 @@ ADDED_COLUMNS = [
     ("product", "time_of_day", "TEXT"),
     ("product", "situations", "TEXT"),
     ("product", "created_on", "TEXT"),
+    ("check_result", "volume", "TEXT"),  # 사려는 제품의 용량(예: 50ml). '샀어요'면 제품에 그대로 옮긴다
     ("product_ingredient", "below_1pct", "INTEGER NOT NULL DEFAULT 0"),
 ]
 

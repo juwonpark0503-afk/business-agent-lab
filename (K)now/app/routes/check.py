@@ -26,6 +26,7 @@ SENTENCES = {  # 명세: 판정에 따라 켜지는 글자와 문장
 class CheckInput(BaseModel):
     name: str
     price: int | None = None
+    volume: str | None = ""    # 용량(예: 50ml). 아는 경우만
     category: str
     raw_ingredients: str
 
@@ -200,9 +201,10 @@ def check(profile_id: int, body: CheckInput):
             "revisit": revisit, "money": money, "friends": friends, "conc_diffs": conc_diffs,
         }
         check_id = conn.execute(
-            "INSERT INTO check_result (profile_id, checked_on, product_name, category_id, price, raw_ingredients,"
-            " verdict, similarity, closest_product_id, detail_json) VALUES (?,?,?,?,?,?,?,?,?,?)",
-            (profile_id, date.today().isoformat(), name, cat["id"], body.price, body.raw_ingredients, result,
+            "INSERT INTO check_result (profile_id, checked_on, product_name, category_id, price, volume, raw_ingredients,"
+            " verdict, similarity, closest_product_id, detail_json) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            (profile_id, date.today().isoformat(), name, cat["id"], body.price, (body.volume or "").strip() or None,
+             body.raw_ingredients, result,
              closest_cmp["similarity"] if closest else None, closest["id"] if closest else None,
              json.dumps(detail, ensure_ascii=False))).lastrowid
         conn.commit()
@@ -253,7 +255,7 @@ def decide(check_id: int, body: Decision):
         else:
             use = detail["use"]
             product_id = _save(conn, c["profile_id"], NewProduct(
-                category=c["category"], name=c["product_name"], price=c["price"], raw_ingredients=c["raw_ingredients"],
+                category=c["category"], name=c["product_name"], price=c["price"], volume=c["volume"], raw_ingredients=c["raw_ingredients"],
                 skin_use=use["skin_use"], season=use["season"], time_of_day=use["time_of_day"],
                 situations=use["situations"]))
             conn.execute("UPDATE check_result SET decision = ? WHERE id = ?", (body.decision, check_id))
@@ -269,7 +271,7 @@ def revisits(profile_id: int):
     """다시 볼 때가 된 제품: '안 사기로 함'을 고르고, 다시 볼 날짜가 오늘이거나 지난 것."""
     with connect() as conn:
         rows = conn.execute(
-            "SELECT cr.id, cr.product_name, cr.price, cr.revisit_on, cr.raw_ingredients, cat.name AS category"
+            "SELECT cr.id, cr.product_name, cr.price, cr.volume, cr.revisit_on, cr.raw_ingredients, cat.name AS category"
             " FROM check_result cr LEFT JOIN category cat ON cat.id = cr.category_id"
             " WHERE cr.profile_id = ? AND cr.decision = '안 사기로 함' AND cr.revisit_on IS NOT NULL"
             " AND cr.revisit_on <= ? ORDER BY cr.revisit_on", (profile_id, date.today().isoformat())).fetchall()
