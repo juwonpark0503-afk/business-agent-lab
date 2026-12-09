@@ -11,6 +11,10 @@ if ! curl -s "$URL/api/health" >/dev/null; then
   done
 fi
 
-# WSL이면 윈도우 브라우저, 아니면 xdg-open
-if command -v explorer.exe >/dev/null; then explorer.exe "$URL"; else xdg-open "$URL"; fi
+# 크롬으로 연다(사용자 요청). WSL이면 윈도우 크롬, 크롬이 없을 때만 기본 브라우저.
+CHROME="/mnt/c/Program Files/Google/Chrome/Application/chrome.exe"
+if [ -x "$CHROME" ]; then (cd /mnt/c && "$CHROME" "$URL" >/dev/null 2>&1 &)
+elif command -v google-chrome >/dev/null; then google-chrome "$URL" >/dev/null 2>&1 &
+elif command -v explorer.exe >/dev/null; then explorer.exe "$URL"
+else xdg-open "$URL"; fi
 echo "열었습니다: $URL"
