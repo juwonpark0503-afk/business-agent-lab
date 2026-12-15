@@ -1,9 +1,11 @@
 """프로필 API: 목록 보기, 만들기, 피부 상태 기록, 내보내기·가져오기. 비밀번호 없는 프로필이다."""
+import json
 from datetime import date
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
+from app.core import config
 from app.core.config import SKIN_TYPES
 from app.db import backfill_ledger, connect, latest_skin
 
@@ -39,6 +41,12 @@ def create_profile(body: NewProfile):
 
 class SkinRecord(BaseModel):
     skin_type: str
+    conditions: dict[str, str] = {}  # 지금 피부 상태 -> 정도. 예: {"트러블": "조금"}. 없으면 비움
+
+
+def _skin_out(r) -> dict:
+    return {"recorded_on": r["recorded_on"], "skin_type": r["skin_type"],
+            "conditions": json.loads(r["conditions"]) if r["conditions"] else {}}
 
 
 @router.get("/{profile_id}/skin")
@@ -46,25 +54,31 @@ def get_skin(profile_id: int):
     """가장 최근 피부 기록. 기록이 없으면 null."""
     with connect() as conn:
         r = latest_skin(conn, profile_id)
-    return dict(r) if r else None
+    return _skin_out(r) if r else None
 
 
 @router.post("/{profile_id}/skin")
 def add_skin(profile_id: int, body: SkinRecord):
-    """오늘 피부 상태를 기록한다. 같은 날 다시 고르면 그날 기록을 바꾼다(하루에 하나)."""
+    """오늘 피부 타입과 지금 피부 상태(정도 포함)를 기록한다. 같은 날 다시 고르면 그날 기록을 바꾼다(하루에 하나)."""
     if body.skin_type not in SKIN_TYPES:
-        raise HTTPException(400, "피부 상태는 건성, 복합성, 지성 중에서 골라 주세요.")
+        raise HTTPException(400, "피부 타입은 건성, 복합성, 지성 중에서 골라 주세요.")
+    for name, level in body.conditions.items():
+        if name not in config.SKIN_CONDITIONS or level not in config.CONDITION_LEVELS:
+            raise HTTPException(400, "피부 상태는 목록에서 고르고, 정도는 조금·보통·심함 중에서 골라 주세요.")
+    # 목록 순서대로 저장한다(화면에 늘 같은 순서로 보이게)
+    conditions = json.dumps({k: body.conditions[k] for k in config.SKIN_CONDITIONS if k in body.conditions},
+                            ensure_ascii=False) if body.conditions else None
     today = date.today().isoformat()
     with connect() as conn:
         if not conn.execute("SELECT 1 FROM profile WHERE id = ?", (profile_id,)).fetchone():
             raise HTTPException(404, "프로필을 찾지 못했어요.")
-        cur = conn.execute("UPDATE skin_record SET skin_type = ? WHERE profile_id = ? AND recorded_on = ?",
-                           (body.skin_type, profile_id, today))
+        cur = conn.execute("UPDATE skin_record SET skin_type = ?, conditions = ? WHERE profile_id = ? AND recorded_on = ?",
+                           (body.skin_type, conditions, profile_id, today))
         if cur.rowcount == 0:
-            conn.execute("INSERT INTO skin_record (profile_id, recorded_on, skin_type) VALUES (?,?,?)",
-                         (profile_id, today, body.skin_type))
+            conn.execute("INSERT INTO skin_record (profile_id, recorded_on, skin_type, conditions) VALUES (?,?,?,?)",
+                         (profile_id, today, body.skin_type, conditions))
         conn.commit()
-    return {"recorded_on": today, "skin_type": body.skin_type}
+        return _skin_out(latest_skin(conn, profile_id))
 
 
 # ---- 내보내기 / 가져오기 (JSON 파일) ----
@@ -90,7 +104,7 @@ def export_profile(profile_id: int):
                 (profile_id,))
         ]
         skin = [dict(r) for r in conn.execute(
-            "SELECT recorded_on, skin_type FROM skin_record WHERE profile_id = ? ORDER BY recorded_on", (profile_id,))]
+            "SELECT recorded_on, skin_type, conditions FROM skin_record WHERE profile_id = ? ORDER BY recorded_on", (profile_id,))]
         ledger = [dict(r) for r in conn.execute(
             "SELECT " + ", ".join(LEDGER_FIELDS) + " FROM ledger_entry WHERE profile_id = ? ORDER BY entry_on, id",
             (profile_id,))]
@@ -125,8 +139,8 @@ def import_profile(data: dict):
                 (pid, cat["id"], *[pr.get(f, "" if f == "raw_ingredients" else None) for f in PRODUCT_FIELDS])).lastrowid
             by_name.setdefault(pr.get("name"), []).append(new_id)
         for s in data.get("skin_records", []):
-            conn.execute("INSERT INTO skin_record (profile_id, recorded_on, skin_type) VALUES (?,?,?)",
-                         (pid, s["recorded_on"], s["skin_type"]))
+            conn.execute("INSERT INTO skin_record (profile_id, recorded_on, skin_type, conditions) VALUES (?,?,?,?)",
+                         (pid, s["recorded_on"], s["skin_type"], s.get("conditions")))
         ledger = list(data.get("ledger", []))
         # 버전 1 파일의 '참은 돈'은 장부의 '참음'으로 옮긴다.
         for m in data.get("saved_money", []):

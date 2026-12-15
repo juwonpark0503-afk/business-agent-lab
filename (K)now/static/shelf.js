@@ -85,17 +85,35 @@ document.querySelector(".seg").addEventListener("click", (e) => {
 });
 
 // ---- 지금 피부(선반 맨 위 한 줄) ----
-// choosing=true이면 건성/복합성/지성 버튼을 펼쳐 보여준다
+// 피부 타입(기름 정도) 하나 + 지금 피부 상태(있을 때만, 여러 개)와 정도(2026-12-16 사용자 결정).
+// choosing=true이면 고르는 판을 펼친다. 고른 값은 skinDraft에 모았다가 '저장하기'로 보낸다.
+const SKIN_CONDITIONS = ["붉고 화끈거림", "따갑고 건조함", "트러블"];
+const CONDITION_LEVELS = ["조금", "보통", "심함"];
+let skinDraft = null; // {skin_type, conditions: {상태: 정도}}
+
+function conditionText(conditions) {
+  return Object.entries(conditions || {}).map(([k, v]) => `${k}(${v})`).join(", ");
+}
 function renderSkinLine(choosing) {
   const line = $("skin-line");
   line.hidden = shelfProducts.length === 0;
+  line.classList.toggle("choosing", !!choosing);
   if (choosing) {
-    line.innerHTML = `<span>지금 피부</span> ${SKIN_TYPES.map((t) =>
-      `<button class="small${currentSkin && currentSkin.skin_type === t ? " on" : ""}" data-skin="${t}">${t}</button>`).join("")}
-      <button class="small link" data-skin-cancel>취소</button>`;
+    const d = skinDraft;
+    const seg = (attrs, label, on) => `<button class="small${on ? " on" : ""}" ${attrs}>${label}</button>`;
+    line.innerHTML = `
+      <div class="skin-row"><span class="skin-k">피부 타입</span><span class="seg">${SKIN_TYPES.map((t) =>
+        seg(`data-type="${t}"`, t, d.skin_type === t)).join("")}</span></div>
+      <p class="muted small skin-help">지금 피부 상태 (있을 때만 고르세요)</p>
+      ${SKIN_CONDITIONS.map((c) => `<div class="skin-row"><span class="skin-k">${c}</span><span class="seg">${
+        ["없음", ...CONDITION_LEVELS].map((lv) => seg(`data-cond="${c}" data-level="${lv}"`, lv,
+          (d.conditions[c] ?? "없음") === lv)).join("")}</span></div>`).join("")}
+      <div class="skin-row skin-actions"><button class="small link" data-skin-cancel>취소</button>
+        <button class="small" data-skin-save ${d.skin_type ? "" : "disabled"}>저장하기</button></div>`;
   } else if (currentSkin) {
     const [, m, d] = currentSkin.recorded_on.split("-").map(Number);
-    line.innerHTML = `<span>지금 피부: <strong>${esc(currentSkin.skin_type)}</strong> · ${m}월 ${d}일 기록</span>
+    const cond = conditionText(currentSkin.conditions);
+    line.innerHTML = `<span>지금 피부: <strong>${esc(currentSkin.skin_type)}</strong>${cond ? ` · ${esc(cond)}` : ""} · ${m}월 ${d}일 기록</span>
       <button class="small link" data-skin-open>바꾸기</button>`;
   } else {
     line.innerHTML = `<span class="muted">지금 피부를 기록하면 안 맞는 제품을 흐리게 보여드려요.</span>
@@ -104,18 +122,27 @@ function renderSkinLine(choosing) {
 }
 
 $("skin-line").addEventListener("click", async (e) => {
-  if (e.target.closest("[data-skin-open]")) return renderSkinLine(true);
+  if (e.target.closest("[data-skin-open]")) {
+    skinDraft = { skin_type: currentSkin?.skin_type ?? null, conditions: { ...(currentSkin?.conditions ?? {}) } };
+    return renderSkinLine(true);
+  }
   if (e.target.closest("[data-skin-cancel]")) return renderSkinLine(false);
-  const btn = e.target.closest("[data-skin]");
-  if (!btn) return;
+  const type = e.target.closest("[data-type]");
+  if (type) { skinDraft.skin_type = type.dataset.type; return renderSkinLine(true); }
+  const cond = e.target.closest("[data-cond]");
+  if (cond) {
+    if (cond.dataset.level === "없음") delete skinDraft.conditions[cond.dataset.cond];
+    else skinDraft.conditions[cond.dataset.cond] = cond.dataset.level;
+    return renderSkinLine(true);
+  }
+  if (!e.target.closest("[data-skin-save]")) return;
   const res = await fetch(`/api/profiles/${currentId}/skin`, {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ skin_type: btn.dataset.skin }),
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(skinDraft),
   });
-  if (!res.ok) { showMsg("피부 상태를 저장하지 못했어요. 다시 눌러 주세요."); return; }
+  if (!res.ok) { showMsg("피부 기록을 저장하지 못했어요. 다시 눌러 주세요."); return; }
   await loadShelf();
   const n = shelfProducts.filter((p) => p.dormant).length;
-  showMsg(`지금 피부를 ${btn.dataset.skin}으로 적었어요.` + (n ? ` 안 맞는 제품 ${n}개를 흐리게 보여드려요.` : ""));
+  showMsg(`지금 피부를 저장했어요.` + (n ? ` 안 맞는 제품 ${n}개를 흐리게 보여드려요.` : ""));
 });
 
 // ---- 제품 상세(아래에서 올라오는 판) ----

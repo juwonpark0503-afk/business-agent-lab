@@ -275,3 +275,10 @@ button.link { border: 0; padding: 4px 2px; text-decoration: underline; text-unde
 .share-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; vertical-align: 1px; }
 .share-legend b { font-weight: 700; font-variant-numeric: tabular-nums; }
 .ex-shares { display: block; }
+
+/* 지금 피부 고르는 판(피부 타입 + 지금 피부 상태와 정도, 2026-12-16) */
+.skin-line.choosing { flex-direction: column; align-items: stretch; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--faded); }
+.skin-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.skin-k { font-size: 14px; }
+.skin-help { margin: 4px 0 0; }
+.skin-actions { justify-content: flex-end; }

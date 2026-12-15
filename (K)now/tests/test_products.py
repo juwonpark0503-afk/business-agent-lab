@@ -118,6 +118,12 @@ def test_피부_기록과_휴면_잠자는_자산(tmp_path, monkeypatch):
         c.post(f"/api/profiles/{pid}/skin", json={"skin_type": "건성"})
         c.post(f"/api/profiles/{pid}/skin", json={"skin_type": "지성"})  # 같은 날 다시 고르면 바뀜
         assert c.get(f"/api/profiles/{pid}/skin").json()["skin_type"] == "지성"
+        # 지금 피부 상태와 정도(2026-12-16): 목록 순서로 저장, 목록에 없는 상태·정도는 거절
+        r = c.post(f"/api/profiles/{pid}/skin", json={"skin_type": "지성",
+                                                    "conditions": {"트러블": "조금", "붉고 화끈거림": "심함"}}).json()
+        assert list(r["conditions"].items()) == [("붉고 화끈거림", "심함"), ("트러블", "조금")]
+        assert c.post(f"/api/profiles/{pid}/skin", json={"skin_type": "지성", "conditions": {"트러블": "아주"}}).status_code == 400
+        assert c.get(f"/api/profiles/{pid}/skin").json()["conditions"] == {"붉고 화끈거림": "심함", "트러블": "조금"}
         with sqlite3.connect(db.DB_PATH) as conn:
             assert conn.execute("SELECT COUNT(*) FROM skin_record").fetchone()[0] == 1
             # 7개월 전에 올리고 손대지 않은 제품으로 만든다

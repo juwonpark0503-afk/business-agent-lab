@@ -148,6 +148,8 @@ ADDED_COLUMNS = [
     ("product_ingredient", "below_1pct", "INTEGER NOT NULL DEFAULT 0"),
     # 사용자가 누른 '내세우는 효능' 버튼(쉼표로 이음, 시험 중인 B 방식). '샀어요'면 확인 기록에서 제품으로 옮긴다
     ("product", "claimed_effects", "TEXT"),
+    # 지금 피부 상태와 정도(JSON). 예: {"따갑고 건조함": "보통"}. 없으면 빈 칸
+    ("skin_record", "conditions", "TEXT"),
     ("check_result", "claimed_effects", "TEXT"),
 ]
 
@@ -278,7 +280,7 @@ def load_name_hints() -> dict[str, list[str]]:
 
 def latest_skin(conn: sqlite3.Connection, profile_id: int):
     """가장 최근 피부 기록(모든 분석의 기준). 없으면 None."""
-    return conn.execute("SELECT recorded_on, skin_type FROM skin_record WHERE profile_id = ?"
+    return conn.execute("SELECT recorded_on, skin_type, conditions FROM skin_record WHERE profile_id = ?"
                         " ORDER BY recorded_on DESC, id DESC LIMIT 1", (profile_id,)).fetchone()
 
 
