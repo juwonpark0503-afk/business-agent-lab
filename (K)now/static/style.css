@@ -19,7 +19,7 @@
   --eff-sebum: #5BB2A9;       /* 피지·모공 */
   --eff-trouble: #508C5E;     /* 트러블 */
   --eff-repair: #D47A9D;      /* 재생 */
-  --eff-mark: #F2A65A;        /* 흔적(2026-12-15 임시 색. 사용자가 고를 것) */
+  --eff-mark: #129B82;        /* 흔적(2026-12-15 사용자 결정: 진한 민트) */
   --eff-none: #E4E7EC;        /* 효능을 모를 때(사전에 없는 성분뿐) */
 }
 body { margin: 0; padding: 16px; background: var(--bg); color: var(--ink); font-family: var(--font); }
