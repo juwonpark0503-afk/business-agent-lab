@@ -14,6 +14,7 @@ checkForm.addEventListener("submit", async (e) => {
   const price = String(f.get("price")).replace(/[^\d]/g, "");
   const body = { name: f.get("name"), brand: f.get("brand"), price: price ? Number(price) : null, volume: withMl(f.get("volume")),
                  category: f.get("category"),
+                 container: f.get("category") === "크림" ? f.get("container") : null,
                  raw_ingredients: f.get("raw_ingredients") };
   const res = await fetch(`/api/profiles/${currentId}/check`, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
@@ -39,7 +40,7 @@ function renderResult(d) {
     for (const p of d.shelf_row) {
       bottles.push(shelfBottle(p, p.id === d.closest.id));
       if (p.id === d.closest.id) {
-        bottles.push(`<div class="bottle-btn new-bottle">${bottleSVG(d.new.category, "none", 100, { outline: true })}
+        bottles.push(`<div class="bottle-btn new-bottle">${bottleSVG(shapeKey(d.new.category, d.new.container), "none", 100, { outline: true })}
           <span class="bottle-text"><span class="bottle-name">사려는 제품</span></span></div>`);
       }
     }
@@ -175,8 +176,12 @@ async function decide(d, decision) {
   }
 }
 
+// 크림일 때만 용기 모양(단지/튜브)을 고른다. 제품 올리기와 같음
+$("c-category").addEventListener("change", (e) => ($("c-container-wrap").hidden = e.target.value !== "크림"));
+
 function resetCheck() {
   checkForm.reset();
+  $("c-container-wrap").hidden = true;
   checkForm.hidden = false;
   result.hidden = true;
   result.innerHTML = "";
@@ -216,6 +221,8 @@ async function loadThinking() {
     checkForm.elements.price.value = withCommas(r.price);
     checkForm.elements.volume.value = r.volume ?? "";
     checkForm.elements.category.value = r.category ?? "세럼";
+    if (r.container) checkForm.elements.container.value = r.container;
+    $("c-container-wrap").hidden = checkForm.elements.category.value !== "크림";
     checkForm.elements.raw_ingredients.value = r.raw_ingredients;
     checkForm.requestSubmit();
   }));
@@ -242,6 +249,8 @@ async function loadRevisits() {
     checkForm.elements.price.value = withCommas(r.price);
     checkForm.elements.volume.value = r.volume ?? "";
     checkForm.elements.category.value = r.category ?? "세럼";
+    if (r.container) checkForm.elements.container.value = r.container;
+    $("c-container-wrap").hidden = checkForm.elements.category.value !== "크림";
     checkForm.elements.raw_ingredients.value = r.raw_ingredients;
     loadRevisits();
   }));

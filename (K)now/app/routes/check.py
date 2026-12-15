@@ -12,7 +12,7 @@ from app.core import config, overlap
 from app.core.dictionary import analyze
 from app.core.parser import labeled_percent
 from app.db import connect, load_lookup, load_roles, load_tags
-from app.routes.products import (SEASONS, SKIN_USES, TIMES, NewProduct, _save, clean_volume, key_ingredient_lines,
+from app.routes.products import (CONTAINERS, SEASONS, SKIN_USES, TIMES, NewProduct, _save, clean_volume, key_ingredient_lines,
                                  load_owned, recommend_use)
 
 router = APIRouter(prefix="/api")
@@ -29,6 +29,7 @@ class CheckInput(BaseModel):
     price: int | None = None
     brand: str | None = ""     # 브랜드(선반에 올릴 때와 같음). '샀어요'면 제품으로 옮긴다
     volume: str | None = ""    # 용량(예: 50 -> 50ml). 아는 경우만
+    container: str | None = None  # 크림이면 '단지'/'튜브'(윤곽선 병 모양). '샀어요'면 제품으로 옮긴다
     category: str
     raw_ingredients: str
 
@@ -95,6 +96,8 @@ def check(profile_id: int, body: CheckInput):
     name = body.name.strip()
     if not name:
         raise HTTPException(400, "제품명을 입력해 주세요.")
+    # 고를 수 있는 용기가 아니면(크림이 아닌데 튜브 등) 기본 모양
+    container = body.container if body.container in CONTAINERS.get(body.category, []) else None
     with connect() as conn:
         if not conn.execute("SELECT 1 FROM profile WHERE id = ?", (profile_id,)).fetchone():
             raise HTTPException(404, "프로필을 찾지 못했어요.")
@@ -204,10 +207,10 @@ def check(profile_id: int, body: CheckInput):
             "revisit": revisit, "money": money, "friends": friends, "conc_diffs": conc_diffs,
         }
         check_id = conn.execute(
-            "INSERT INTO check_result (profile_id, checked_on, product_name, brand, category_id, price, volume, raw_ingredients,"
-            " verdict, similarity, closest_product_id, detail_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO check_result (profile_id, checked_on, product_name, brand, category_id, price, volume, container,"
+            " raw_ingredients, verdict, similarity, closest_product_id, detail_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (profile_id, date.today().isoformat(), name, (body.brand or "").strip() or None, cat["id"], body.price,
-             clean_volume(body.volume),
+             clean_volume(body.volume), container,
              body.raw_ingredients, result,
              closest_cmp["similarity"] if closest else None, closest["id"] if closest else None,
              json.dumps(detail, ensure_ascii=False))).lastrowid
@@ -217,7 +220,8 @@ def check(profile_id: int, body: CheckInput):
         "id": check_id, "verdict": result, "sentence": SENTENCES[result], **detail,
         "use_labels": {"skin_use": SKIN_USES[use["skin_use"]], "season": SEASONS[use["season"]],
                        "time_of_day": TIMES[use["time_of_day"]], "situations": use["situations"]},
-        "new": {"name": name, "brand": (body.brand or "").strip() or None, "category": body.category, "price": body.price, "main_effect": new_main,
+        "new": {"name": name, "brand": (body.brand or "").strip() or None, "category": body.category, "container": container,
+                "price": body.price, "main_effect": new_main,
                 "effects": [{"name": e, "weight": w} for e, w in sorted(profile.items(), key=lambda x: -x[1])][:3],
                 "items": _display_items(items, names, tags),
                 "key_ingredients": key_ingredient_lines(items, tags, roles)},
@@ -266,7 +270,8 @@ def decide(check_id: int, body: Decision):
         else:
             use = detail["use"]
             product_id = _save(conn, c["profile_id"], NewProduct(
-                category=c["category"], name=c["product_name"], brand=c["brand"], price=c["price"], volume=c["volume"], raw_ingredients=c["raw_ingredients"],
+                category=c["category"], name=c["product_name"], brand=c["brand"], price=c["price"], volume=c["volume"], container=c["container"],
+                raw_ingredients=c["raw_ingredients"],
                 skin_use=use["skin_use"], season=use["season"], time_of_day=use["time_of_day"],
                 situations=use["situations"]))
             conn.execute("UPDATE check_result SET decision = ? WHERE id = ?", (body.decision, check_id))
@@ -282,7 +287,7 @@ def revisits(profile_id: int):
     """다시 볼 때가 된 제품: '안 사기로 함'을 고르고, 다시 볼 날짜가 오늘이거나 지난 것."""
     with connect() as conn:
         rows = conn.execute(
-            "SELECT cr.id, cr.product_name, cr.brand, cr.price, cr.volume, cr.revisit_on, cr.raw_ingredients, cat.name AS category"
+            "SELECT cr.id, cr.product_name, cr.brand, cr.price, cr.volume, cr.container, cr.revisit_on, cr.raw_ingredients, cat.name AS category"
             " FROM check_result cr LEFT JOIN category cat ON cat.id = cr.category_id"
             " WHERE cr.profile_id = ? AND cr.decision = '안 사기로 함' AND cr.revisit_on IS NOT NULL"
             " AND cr.revisit_on <= ? ORDER BY cr.revisit_on", (profile_id, date.today().isoformat())).fetchall()
@@ -294,7 +299,7 @@ def thinking(profile_id: int):
     """고민 중인 제품: '고민해 볼게요'를 누르고 아직 결정하지 않은 것. 최근 것이 위."""
     with connect() as conn:
         rows = conn.execute(
-            "SELECT cr.id, cr.product_name, cr.brand, cr.price, cr.volume, cr.checked_on, cr.verdict, cr.raw_ingredients,"
+            "SELECT cr.id, cr.product_name, cr.brand, cr.price, cr.volume, cr.container, cr.checked_on, cr.verdict, cr.raw_ingredients,"
             " cat.name AS category FROM check_result cr LEFT JOIN category cat ON cat.id = cr.category_id"
             " WHERE cr.profile_id = ? AND cr.thinking = 1 AND cr.decision IS NULL ORDER BY cr.id DESC",
             (profile_id,)).fetchall()

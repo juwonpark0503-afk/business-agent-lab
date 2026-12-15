@@ -131,7 +131,10 @@
       <form id="check-form" class="form" novalidate>
         <h2>사기 전에 확인하기</h2>
         <label>카테고리
-          <select name="category"><option>세럼</option><option>앰플</option><option>에센스</option><option>크림</option></select>
+          <select name="category" id="c-category"><option>세럼</option><option>앰플</option><option>에센스</option><option>크림</option></select>
+        </label>
+        <label id="c-container-wrap" hidden>용기 모양
+          <select name="container"><option>단지</option><option>튜브</option></select>
         </label>
         <label>제품명 <input name="name" autocomplete="off"></label>
         <label>브랜드 <input name="brand" autocomplete="off"></label>

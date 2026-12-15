@@ -139,10 +139,11 @@ ADDED_COLUMNS = [
     ("product", "time_of_day", "TEXT"),
     ("product", "situations", "TEXT"),
     ("product", "created_on", "TEXT"),
-    ("check_result", "volume", "TEXT"),
+    ("check_result", "volume", "TEXT"),  # 사려는 제품의 용량(예: 50ml). '샀어요'면 제품에 그대로 옮긴다
     ("check_result", "brand", "TEXT"),
     ("ingredient", "role", "TEXT"),  # 성분이 하는 일 한 줄(제품 상세·확인 결과의 대표 성분에 보여준다)
-    ("check_result", "thinking", "INTEGER NOT NULL DEFAULT 0"),  # '고민해 볼게요'를 누름(결정 전, 장부에 안 남김)  # 사려는 제품의 용량(예: 50ml). '샀어요'면 제품에 그대로 옮긴다
+    ("check_result", "thinking", "INTEGER NOT NULL DEFAULT 0"),  # '고민해 볼게요'를 누름(결정 전, 장부에 안 남김)
+    ("check_result", "container", "TEXT"),  # 사려는 크림의 용기(단지/튜브). '샀어요'면 제품으로 옮긴다
     ("product_ingredient", "below_1pct", "INTEGER NOT NULL DEFAULT 0"),
 ]
 
