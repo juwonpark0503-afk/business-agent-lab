@@ -19,6 +19,7 @@
   --eff-sebum: #5BB2A9;       /* 피지·모공 */
   --eff-trouble: #508C5E;     /* 트러블 */
   --eff-repair: #D47A9D;      /* 재생 */
+  --eff-mark: #F2A65A;        /* 흔적(2026-12-15 임시 색. 사용자가 고를 것) */
   --eff-none: #E4E7EC;        /* 효능을 모를 때(사전에 없는 성분뿐) */
 }
 body { margin: 0; padding: 16px; background: var(--bg); color: var(--ink); font-family: var(--font); }
@@ -251,3 +252,27 @@ button.link { border: 0; padding: 4px 2px; text-decoration: underline; text-unde
 .use-reasons dd { margin: 0; display: flex; flex-direction: column; gap: 2px; line-height: 1.45; }
 .use-group details summary { font-size: 13px; color: #6b7280; margin-bottom: 8px; }
 .use-group details[open] { display: flex; flex-direction: column; gap: 12px; }
+
+/* ---- 내세우는 효능 / 성분이 하는 일 (static/effects.js, 2026-12-15 시험 중) ---- */
+.form .claim .claim-chips { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.form .claim legend { font-size: 14px; }
+.test-title { margin: 4px 12px 2px; }
+.test-label { margin: 6px 12px 2px; font-size: 13px; }
+.test-seg { padding: 0 12px; }
+.test-seg button { font-size: 12px; padding: 4px 8px; }
+.explain { margin: 12px 0 4px; word-break: keep-all; overflow-wrap: anywhere; }
+.ex-one { display: flex; gap: 12px; align-items: flex-end; }
+.ex-bottle { background: transparent; border: 0; padding: 0; cursor: pointer; flex: none; }
+.ex-bottle:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 6px; }
+.ex-lead { font-size: 16px; font-weight: 700; margin: 0 0 4px; line-height: 1.45; }
+.ex-body { font-size: 14px; margin: 0 0 6px; line-height: 1.6; }
+.ex-tap { margin: 4px 0 0; }
+.ex-more { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--faded); }
+.ex-two { display: flex; gap: 4px; align-items: flex-end; margin-bottom: 10px; }
+.ex-cell { flex: 1; display: flex; gap: 6px; align-items: flex-end; }
+.ex-cap { font-size: 12px; color: #6b7280; margin: 0 0 2px; }
+.ex-big { font-size: 15px; font-weight: 700; margin: 0; }
+.share-legend { list-style: none; padding: 0; margin: 0; font-size: 12.5px; line-height: 1.6; }
+.share-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; vertical-align: 1px; }
+.share-legend b { font-weight: 700; font-variant-numeric: tabular-nums; }
+.ex-shares { display: block; }

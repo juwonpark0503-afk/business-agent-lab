@@ -15,7 +15,7 @@ checkForm.addEventListener("submit", async (e) => {
   const body = { name: f.get("name"), brand: f.get("brand"), price: price ? Number(price) : null, volume: withMl(f.get("volume")),
                  category: f.get("category"),
                  container: f.get("category") === "크림" ? f.get("container") : null,
-                 raw_ingredients: f.get("raw_ingredients") };
+                 raw_ingredients: f.get("raw_ingredients"), claimed_effects: pickedClaims("c") };
   const res = await fetch(`/api/profiles/${currentId}/check`, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
   });
@@ -48,8 +48,11 @@ function renderResult(d) {
   }
 
   const lines = [];
-  lines.push(`<li><span class="k">이 제품</span> 주력 효능 <strong>${esc(d.new.main_effect ?? "모름")}</strong>` +
-    (d.new.effects.length > 1 ? ` · 보조 효능: ${d.new.effects.slice(1).map((e) => esc(e.name)).join(", ")}` : "") + `</li>`);
+  // 내세우는 효능과 성분이 하는 일(effects.js)
+  const t = explainSentences({ ...d.explain, category: d.new.category });
+  lines.push(`<li><span class="k">이 제품</span> <strong>${esc(t.lead)}</strong> ${esc(t.body)}` +
+    (d.explain.shares.length ? `<span class="muted small ex-shares">성분이 하는 일: ${topShares(d.explain.shares).map(([e, v]) => `${esc(e)} ${v}%`).join(" · ")}</span>` : "") +
+    (t.why ? `<span class="muted small ex-shares">${esc(t.why)}</span>` : "") + `</li>`);
   const u = d.use_labels;
   lines.push(`<li><span class="k">쓰는 시기</span> ${esc([u.skin_use, u.season, u.time_of_day].join(" · "))}` +
     (u.situations.length ? ` · ${esc(u.situations.join(", "))}` : "") + ` <span class="muted">(전성분으로 추천)</span></li>`);
@@ -182,6 +185,7 @@ $("c-category").addEventListener("change", (e) => ($("c-container-wrap").hidden 
 function resetCheck() {
   checkForm.reset();
   $("c-container-wrap").hidden = true;
+  setClaims("c", []);
   checkForm.hidden = false;
   result.hidden = true;
   result.innerHTML = "";
@@ -223,6 +227,7 @@ async function loadThinking() {
     checkForm.elements.category.value = r.category ?? "세럼";
     if (r.container) checkForm.elements.container.value = r.container;
     $("c-container-wrap").hidden = checkForm.elements.category.value !== "크림";
+    setClaims("c", (r.claimed_effects || "").split(",").filter(Boolean));
     checkForm.elements.raw_ingredients.value = r.raw_ingredients;
     checkForm.requestSubmit();
   }));
@@ -251,6 +256,7 @@ async function loadRevisits() {
     checkForm.elements.category.value = r.category ?? "세럼";
     if (r.container) checkForm.elements.container.value = r.container;
     $("c-container-wrap").hidden = checkForm.elements.category.value !== "크림";
+    setClaims("c", (r.claimed_effects || "").split(",").filter(Boolean));
     checkForm.elements.raw_ingredients.value = r.raw_ingredients;
     loadRevisits();
   }));

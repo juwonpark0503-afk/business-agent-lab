@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DB_PATH = ROOT / "know.db"
 SEED_TAGS = ROOT / "data" / "seed_tags.json"
 SEED_INGREDIENTS = ROOT / "data" / "seed_ingredients.json"
+NAME_HINTS = ROOT / "data" / "name_hints.json"
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS profile (
@@ -145,6 +146,9 @@ ADDED_COLUMNS = [
     ("check_result", "thinking", "INTEGER NOT NULL DEFAULT 0"),  # '고민해 볼게요'를 누름(결정 전, 장부에 안 남김)
     ("check_result", "container", "TEXT"),  # 사려는 크림의 용기(단지/튜브). '샀어요'면 제품으로 옮긴다
     ("product_ingredient", "below_1pct", "INTEGER NOT NULL DEFAULT 0"),
+    # 사용자가 누른 '내세우는 효능' 버튼(쉼표로 이음, 시험 중인 B 방식). '샀어요'면 확인 기록에서 제품으로 옮긴다
+    ("product", "claimed_effects", "TEXT"),
+    ("check_result", "claimed_effects", "TEXT"),
 ]
 
 
@@ -249,6 +253,11 @@ def load_tags(conn: sqlite3.Connection) -> dict[int, dict[str, list[str]]]:
         if r["name_ko"] in config.BASE_INGREDIENTS:
             tags.setdefault(r["id"], {"효능": [], "특성": []})["바탕"] = True
     return tags
+
+
+def load_name_hints() -> dict[str, list[str]]:
+    """효능 -> 제품명 단서 단어 목록(data/name_hints.json). 예: {"주름": ["퍼밍", "링클", ...]}"""
+    return json.loads(NAME_HINTS.read_text(encoding="utf-8"))["hints"]
 
 
 def latest_skin(conn: sqlite3.Connection, profile_id: int):

@@ -10,7 +10,7 @@ from app.core import config
 from app.core.dictionary import analyze, find
 from app.core import overlap
 from app.core.overlap import add_months, effect_profile, key_ingredients, product_main_effect
-from app.db import connect, latest_skin, load_lookup, load_roles, load_tags
+from app.db import connect, latest_skin, load_lookup, load_name_hints, load_roles, load_tags
 
 router = APIRouter(prefix="/api")
 
@@ -20,15 +20,64 @@ SEASONS = {"winter": "겨울", "transition": "환절기", "summer": "여름", "a
 TIMES = {"am": "아침", "pm": "저녁", "both": "아침저녁"}
 SITUATIONS = list(config.SITUATION_EFFECTS)  # 예민할 때, 각질 정리할 때, 트러블 날 때
 CONTAINERS = {"크림": ["단지", "튜브"]}  # 카테고리별로 고를 수 있는 용기. 없으면 기본 모양 하나
+EFFECTS = list(load_name_hints())  # 효능 13개(내세우는 효능 버튼에 쓴다)
 
 
-def _read(conn, text: str):
-    """전성분 텍스트를 읽어 성분 목록, 효능 분포, 주력 효능, 쓰는 시기 추천을 만든다."""
-    lookup, preservatives = load_lookup(conn)
-    tags = load_tags(conn)
-    items = analyze(text, lookup, preservatives)
-    profile = effect_profile(items, tags)
-    return items, tags, profile
+def clean_name(name: str) -> str:
+    """쇼핑몰에서 복사한 제품명의 군더더기를 지운다(2026-12-15).
+    예: "[1+1 기획] 다이브인 세럼 50ml+50ml (증정)" -> "다이브인 세럼". 지우고 나서 비면 원래 이름을 쓴다."""
+    n = re.sub(r"\[[^\]]*\]", " ", name)                                   # [기획] 같은 대괄호 묶음
+    n = re.sub(r"\([^)]*\)", lambda m: " " if re.search(r"기획|증정|세트|\+|\d", m.group()) else m.group(), n)
+    n = re.sub(r"\d+(\.\d+)?\s*(ml|g)(\s*[+x×]\s*\d+(\.\d+)?\s*(ml|g)?)*", " ", n, flags=re.I)  # 50ml+50ml
+    n = re.sub(r"(?<!\S)(\d+\+\d+|기획|증정|세트|단독|한정|대용량|리필)(?!\S)", " ", n)
+    n = re.sub(r"\s+", " ", n).strip()
+    return n or name.strip()
+
+
+def advertise(name: str, picked, items: list[dict], tags: dict) -> dict:
+    """제품이 내세우는 효능(2026-12-15).
+    후보 = 제품명의 단서 단어(data/name_hints.json) + 사용자가 누른 효능 버튼(B 방식, 선택).
+    전성분에 그 효능 성분이 있는 후보만 남긴다(overlap.advertised_effects)."""
+    from_name = overlap.name_hints(name, load_name_hints())
+    picked = [e for e in (picked or []) if e in EFFECTS]
+    effects = overlap.advertised_effects(items, tags, [h["effect"] for h in from_name] + picked)
+    return {"effects": effects, "from_name": [h for h in from_name if h["effect"] in effects],
+            "picked": [e for e in picked if e in effects], "name_has_hint": bool(from_name)}
+
+
+def josa(word: str, pair: str) -> str:
+    """받침에 따라 조사를 붙인다. pair 예: "와/과", "은/는", "이/가", "을/를"
+    한글로 끝나지 않으면(영문·숫자) 받침 없는 쪽을 쓴다."""
+    core = word.rstrip().rstrip("'\")」")  # 따옴표·괄호 안의 마지막 글자를 본다. 예: '흔적' -> 과
+    last = core[-1:]
+    has = "가" <= last <= "힣" and (ord(last) - 0xAC00) % 28 != 0
+    # 조사마다 (받침 없을 때, 받침 있을 때)
+    table = {"와/과": ("와", "과"), "은/는": ("는", "은"), "이/가": ("가", "이"), "을/를": ("를", "을")}
+    without, with_ = table[pair]
+    return word + (with_ if has else without)
+
+
+def repr_words(words: list[str]) -> str:
+    return ", ".join(f"'{w}'" for w in words)
+
+
+def explain(items: list[dict], tags: dict, profile: dict, adv: dict, main: str | None) -> dict:
+    """제품 상세·확인 결과에 쓰는 설명: 내세우는 효능, 성분이 하는 일(효능 비율), 그렇게 정한 이유."""
+    shares = overlap.effect_shares(profile)
+    advertised = main if adv["effects"] else None
+    backing = overlap.backing_ingredient(items, tags, main) if main else None
+    backing_name = _plain(backing["raw_name"]) if backing else None
+    words = next((h["words"] for h in adv["from_name"] if h["effect"] == main), None)
+    if advertised and words:
+        why = f"이름의 {josa(repr_words(words), '와/과')} 전성분의 {josa(backing_name, '을/를')} 보고 정했어요."
+    elif advertised:
+        why = f"고르신 효능 {josa(repr_words([main]), '와/과')} 전성분의 {josa(backing_name, '을/를')} 보고 정했어요."
+    elif adv["name_has_hint"]:
+        why = "이름에 효능 단어가 있지만 그 효능 성분이 전성분에 없어서, 성분으로 정했어요."
+    else:
+        why = "이름에 효능을 말하는 단어가 없어서 성분으로 정했어요."
+    return {"advertised": advertised, "advertised_all": adv["effects"], "picked": adv["picked"],
+            "shares": shares, "top_effect": shares[0]["name"] if shares else None, "why": why}
 
 
 def _sorted_effects(profile: dict[str, float]) -> list[dict]:
@@ -37,20 +86,36 @@ def _sorted_effects(profile: dict[str, float]) -> list[dict]:
 
 class Text(BaseModel):
     text: str
+    name: str = ""                   # 제품명(내세우는 효능 단서를 찾는다)
+    claimed_effects: list[str] = []  # 사용자가 누른 내세우는 효능 버튼(B 방식)
+
+
+@router.get("/name-hints")
+def name_hints():
+    """제품명 단서 단어 표(화면에서 이름에 단서가 있는지 바로 보려고). {효능: [단어, ...]}"""
+    return load_name_hints()
 
 
 @router.post("/products/preview")
 def preview(body: Text):
     """등록 전에 전성분을 읽어 보여준다(저장하지 않음). 쓰는 시기 네 가지 추천도 여기서 한다."""
     with connect() as conn:
-        items, tags, profile = _read(conn, body.text)
+        lookup, preservatives = load_lookup(conn)
+        tags = load_tags(conn)
+        items = analyze(body.text, lookup, preservatives)
         if not items:
             raise HTTPException(400, "전성분을 읽지 못했어요. 쉼표로 구분된 성분 목록을 붙여넣어 주세요.")
-        use = recommend_use(conn, items, tags)
+        adv = advertise(clean_name(body.name), body.claimed_effects, items, tags)
+        profile = effect_profile(items, tags, adv["effects"])
+        use = recommend_use(conn, items, tags, adv["effects"])
+    main = product_main_effect(items, tags, profile, adv["effects"])
     return {
         "count": len(items),
         "unknown": sum(1 for it in items if it["ingredient_id"] is None),
-        "main_effect": product_main_effect(items, tags, profile),
+        "main_effect": main,
+        "name_has_hint": adv["name_has_hint"],  # 이름에 단서가 있으면 B 방식 버튼을 감춘다
+        "all_effects": EFFECTS,
+        **explain(items, tags, profile, adv, main),
         "effects": _sorted_effects(profile),
         "use": use,
         # 핵심 성분 농도를 고를 때 쓸 이름(사전에서 찾은 성분만)
@@ -64,17 +129,18 @@ def _ids(conn, names: list[str]) -> set[int]:
     return {r["id"] for r in conn.execute(f"SELECT id FROM ingredient WHERE name_ko IN ({marks})", names)}
 
 
-def recommend_use(conn, items: list[dict], tags: dict) -> dict:
-    """쓰는 시기 네 가지 추천과 그 이유. 계산은 app/core/overlap.py, 기준은 app/core/config.py."""
-    skin = overlap.recommend_skin(items, tags)
+def recommend_use(conn, items: list[dict], tags: dict, advertised=()) -> dict:
+    """쓰는 시기 네 가지 추천과 그 이유. 계산은 app/core/overlap.py, 기준은 app/core/config.py.
+    advertised: 내세우는 효능(주력 효능을 정하는 데 쓴다)."""
+    skin = overlap.recommend_skin(items, tags, advertised)
     pm_any, pm_acid, am = _ids(conn, config.PM_ANYWHERE), _ids(conn, config.PM_ABOVE_1PCT), _ids(conn, config.AM_INGREDIENTS)
     use = {
         "skin_use": skin,
         "season": overlap.recommend_season(skin),
         "time_of_day": overlap.recommend_time(items, pm_any, pm_acid, am),
-        "situations": overlap.recommend_situations(items, tags),
+        "situations": overlap.recommend_situations(items, tags, advertised),
     }
-    use["reasons"] = use_reasons(items, tags, use, pm_any | pm_acid, am)
+    use["reasons"] = use_reasons(items, tags, use, pm_any | pm_acid, am, advertised)
     return use
 
 
@@ -83,7 +149,7 @@ def _plain(name: str) -> str:
     return re.sub(r"\s*[(\[].*?[)\]]", "", name).strip()
 
 
-def use_reasons(items: list[dict], tags: dict, use: dict, pm_ids: set[int], am_ids: set[int]) -> dict:
+def use_reasons(items: list[dict], tags: dict, use: dict, pm_ids: set[int], am_ids: set[int], advertised=()) -> dict:
     """쓰는 시기 추천 이유를 성분을 모르는 사람도 알 수 있는 문장으로 만든다(2026-12-10 사용자 요청).
     추천 규칙과 같은 근거(앞쪽 유분 성분, 저녁·아침 성분, 효능 비율)를 그대로 말한다."""
     oils = [_plain(it["raw_name"]) for it in items
@@ -91,7 +157,7 @@ def use_reasons(items: list[dict], tags: dict, use: dict, pm_ids: set[int], am_i
     skin = {
         "very_dry": f"앞쪽에 유분 성분({', '.join(oils)})이 많아 리치해요. 피부가 아주 건조할 때 좋아요.",
         "dry": f"앞쪽에 유분 성분({', '.join(oils)})이 있어 촉촉해요. 건조할 때 좋아요.",
-        "oily": f"{overlap.product_main_effect(items, tags)} 제품이고 무거운 유분이 없어요. 피부에 유분이 많을 때 좋아요.",
+        "oily": f"{overlap.product_main_effect(items, tags, advertised=advertised)} 제품이고 무거운 유분이 없어요. 피부에 유분이 많을 때 좋아요.",
         "all": "앞쪽에 무거운 유분 성분이 없어서 피부 상태와 상관없이 쓸 수 있어요.",
     }[use["skin_use"]]
     season = {"winter": "리치한 제품이라 겨울에 잘 맞아요.", "transition": "적당히 촉촉해서 환절기에 잘 맞아요.",
@@ -142,6 +208,7 @@ class NewProduct(BaseModel):
     container: str | None = None
     raw_ingredients: str
     concentrations: list[Concentration] = []
+    claimed_effects: list[str] = []  # 내세우는 효능 버튼(B 방식, 선택)
 
 
 def clean_volume(value: str | None) -> str | None:
@@ -177,7 +244,7 @@ def deadlines(opened_on, expires_on, pao_months) -> dict:
 
 def _save(conn, profile_id: int, body: NewProduct, product_id: int | None = None) -> int:
     """제품을 새로 올리거나(product_id 없음) 고친다. 전성분은 매번 다시 읽어 성분 표를 새로 만든다."""
-    name = body.name.strip()
+    name = clean_name(body.name)
     if not name:
         raise HTTPException(400, "제품명을 입력해 주세요.")
     if body.skin_use not in SKIN_USES or body.season not in SEASONS or body.time_of_day not in TIMES:
@@ -214,7 +281,8 @@ def _save(conn, profile_id: int, body: NewProduct, product_id: int | None = None
               "volume": clean_volume(body.volume), "opened_on": opened, "expires_on": expires,
               "pao_months": body.pao_months, "skin_use": body.skin_use, "season": body.season,
               "time_of_day": body.time_of_day, "situations": ",".join(body.situations),
-              "raw_ingredients": body.raw_ingredients, "container": container}
+              "raw_ingredients": body.raw_ingredients, "container": container,
+              "claimed_effects": ",".join(e for e in body.claimed_effects if e in EFFECTS)}
     if body.remaining_pct is not None:
         fields["remaining_pct"] = body.remaining_pct
         fields["remaining_set_on"] = date.today().isoformat()
@@ -246,7 +314,7 @@ def create_product(profile_id: int, body: NewProduct):
         pid = _save(conn, profile_id, body)
         # 직접 올린 제품도 장부에 '들임'으로 쌓는다(2026-12-10 사용자 결정). 가격을 모르면 0원.
         conn.execute("INSERT INTO ledger_entry (profile_id, entry_on, kind, product_name, amount, product_id)"
-                     " VALUES (?,?,?,?,?,?)", (profile_id, date.today().isoformat(), "들임", body.name.strip(),
+                     " VALUES (?,?,?,?,?,?)", (profile_id, date.today().isoformat(), "들임", clean_name(body.name),
                                                 body.price or 0, pid))
         conn.commit()
     return {"id": pid}
@@ -262,7 +330,7 @@ def update_product(product_id: int, body: NewProduct):
         _save(conn, row["profile_id"], body, product_id)
         # 이름이나 가격을 고치면 장부의 '들임' 줄도 맞춘다(선반 총액이 실제 선반과 같게)
         conn.execute("UPDATE ledger_entry SET product_name = ?, amount = ? WHERE product_id = ? AND kind = '들임'",
-                     (body.name.strip(), body.price or 0, product_id))
+                     (clean_name(body.name), body.price or 0, product_id))
         conn.commit()
     return {"id": product_id}
 
@@ -280,7 +348,8 @@ def get_product(product_id: int):
             " WHERE pc.product_id = ?", (product_id,))]
     keys = ["id", "category", "name", "brand", "price", "volume", "opened_on", "expires_on", "pao_months",
             "remaining_pct", "skin_use", "season", "time_of_day", "container", "raw_ingredients"]
-    return {**{k: r[k] for k in keys}, "situations": _split(r["situations"]), "concentrations": conc}
+    return {**{k: r[k] for k in keys}, "situations": _split(r["situations"]), "concentrations": conc,
+            "claimed_effects": _split(r["claimed_effects"])}
 
 
 def estimate_remaining(row, today: date, use_by: date | None) -> tuple[int, bool]:
@@ -337,7 +406,9 @@ def load_owned(conn, profile_id: int) -> list[dict]:
         items = [dict(x) for x in conn.execute(
             "SELECT position, raw_name, ingredient_id, below_1pct FROM product_ingredient WHERE product_id = ?"
             " ORDER BY position", (r["id"],))]
-        profile = effect_profile(items, tags)
+        adv = advertise(r["name"], _split(r["claimed_effects"]), items, tags)
+        profile = effect_profile(items, tags, adv["effects"])
+        main = product_main_effect(items, tags, profile, adv["effects"])
         dl = deadlines(r["opened_on"], r["expires_on"], r["pao_months"])
         remaining, estimated = estimate_remaining(r, today, dl["use_by"])
         days_left = (dl["use_by"] - today).days if dl["use_by"] else None
@@ -355,7 +426,8 @@ def load_owned(conn, profile_id: int) -> list[dict]:
             "season": r["season"], "season_label": SEASONS.get(r["season"], ""),
             "time_of_day": r["time_of_day"], "time_label": TIMES.get(r["time_of_day"], ""),
             "situations": _split(r["situations"]),
-            "main_effect": product_main_effect(items, tags, profile), "effects": _sorted_effects(profile)[:3],
+            "main_effect": main, "effects": _sorted_effects(profile)[:3],
+            **explain(items, tags, profile, adv, main),
             "remaining": remaining, "remaining_estimated": estimated,
             "days_left": days_left,
             "expiry_soon": days_left is not None and days_left <= config.EXPIRY_SOON_DAYS,
@@ -363,7 +435,7 @@ def load_owned(conn, profile_id: int) -> list[dict]:
             "asleep": overlap.is_asleep(touched, today, dormant),           # 6개월 이상 안 씀(먼지 선)
             "last_touched": touched.isoformat() if touched else None,
             "key_ingredients": key_ingredient_lines(items, tags, roles),
-            "items": items,
+            "items": items, "advertised_effects": adv["effects"],  # 비교(확인하기)에 쓴다
         })
     return result
 
@@ -374,7 +446,7 @@ def list_products(profile_id: int):
     with connect() as conn:
         products = load_owned(conn, profile_id)
     for p in products:
-        del p["items"]  # 선반에는 성분 목록이 필요 없다
+        del p["items"], p["advertised_effects"]  # 선반에는 필요 없다
     return products
 
 

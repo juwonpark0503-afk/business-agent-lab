@@ -27,7 +27,7 @@ def test_같은_수분_세럼은_No_크림은_다르게(tmp_path, monkeypatch):
         c.post(f"/api/profiles/{me}/products", json={
             "category": "세럼", "name": "수분 세럼", "price": 20000, "raw_ingredients": HYDRA,
             "opened_on": opened, "remaining_pct": 50, "skin_use": "all"})
-        c.post(f"/api/profiles/{friend}/products", json={"category": "앰플", "name": "친구 앰플", "raw_ingredients": HYDRA})
+        c.post(f"/api/profiles/{friend}/products", json={"category": "앰플", "name": "친구 수분 앰플", "raw_ingredients": HYDRA})
         r = c.post(f"/api/profiles/{me}/check",
                    json={"name": "새 수분 앰플", "price": 30000, "category": "앰플", "raw_ingredients": HYDRA}).json()
         assert r["verdict"] == "No" and r["sentence"] == "이미 가진 제품과 용도가 겹쳐요"
@@ -35,7 +35,7 @@ def test_같은_수분_세럼은_No_크림은_다르게(tmp_path, monkeypatch):
         # 살 시점: 개봉 50일에 절반 썼으니 50일 뒤쯤 바닥
         assert r["revisit"]["date"] == (date.today() + timedelta(days=50)).isoformat()
         assert "2만 원에서 5만 원이 돼요" in r["money"]["text"]
-        assert r["friends"] == [{"profile": "친구", "product": "친구 앰플", "similarity": 100}]
+        assert r["friends"] == [{"profile": "친구", "product": "친구 수분 앰플", "similarity": 100}]
         # 리치 크림은 용도(크림)와 쓰는 시기가 달라 No가 아니다
         r2 = c.post(f"/api/profiles/{me}/check",
                     json={"name": "리치 크림", "category": "크림", "raw_ingredients": RICH}).json()

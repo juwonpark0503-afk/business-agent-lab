@@ -27,10 +27,12 @@ def weight(position: int, below_1pct: bool) -> float:
     return config.DEFAULT_WEIGHT
 
 
-def effect_profile(items: list[dict], tags_of: dict[int, dict]) -> dict[str, float]:
+def effect_profile(items: list[dict], tags_of: dict[int, dict], advertised=()) -> dict[str, float]:
     """효능 태그별 가중치 합. 예: {"수분": 9.0, "진정": 3.5}
 
     성분 하나에 효능이 여러 개면 각 효능에 그 성분의 가중치를 모두 더한다.
+    단, 제품이 내세우는 효능(advertised)과 겹치는 효능이 있으면 그 효능에만 더한다(2026-12-15).
+    예: 메디힐 세럼은 '흔적'을 내세우므로 나이아신아마이드(미백·톤, 흔적, 장벽, 피지·모공)를 흔적으로만 센다.
     사전에 없는 성분(미분류)은 효능을 모르므로 넣지 않는다.
     바탕 성분(글라이콜류)은 거의 모든 제품에 들어가는 성분이라 config.BASE_EFFECT_WEIGHT만큼만 넣는다.
     기능성 고시 성분이 1% 기준선 위에 있으면 그 고시 효능만 config.CLAIMED_EFFECT_FACTOR배로 센다
@@ -47,10 +49,56 @@ def effect_profile(items: list[dict], tags_of: dict[int, dict]) -> dict[str, flo
             if w == 0:
                 continue
         claimed = tags.get("고시") if not it["below_1pct"] else None
-        for effect in tags.get("효능", []):
+        effects = tags.get("효능", [])
+        matched = [e for e in effects if e in advertised]
+        for effect in matched or effects:
             factor = config.CLAIMED_EFFECT_FACTOR if effect == claimed else 1.0
             profile[effect] = profile.get(effect, 0.0) + w * factor
     return profile
+
+
+def effect_shares(profile: dict[str, float]) -> list[dict]:
+    """효능 분포를 백분율로(큰 순서). 예: [{"name": "수분", "pct": 41}, ...] 합이 100이 되게 맞춘다."""
+    total = sum(profile.values())
+    if not total:
+        return []
+    ranked = sorted(profile.items(), key=lambda x: -x[1])
+    pcts = [round(w / total * 100) for _, w in ranked]
+    pcts[0] += 100 - sum(pcts)  # 반올림 차이는 가장 큰 효능에 넣는다
+    return [{"name": e, "pct": p} for (e, _), p in zip(ranked, pcts) if p > 0]
+
+
+# ---------------- 제품이 내세우는 효능(2026-12-15) ----------------
+
+def name_hints(name: str, hints: dict[str, list[str]]) -> list[dict]:
+    """제품명에 들어 있는 단서 단어로 효능 후보를 찾는다. 띄어쓰기·대소문자는 무시한다.
+    hints는 data/name_hints.json의 {효능: [단어, ...]}. 반환: [{"effect": "주름", "words": ["퍼밍"]}, ...]"""
+    n = re.sub(r"\s", "", name or "").lower()
+    found = []
+    for effect, words in hints.items():
+        hit = [w for w in words if w.lower() in n]
+        if hit:
+            found.append({"effect": effect, "words": hit})
+    return found
+
+
+def backing_ingredient(items: list[dict], tags_of: dict[int, dict], effect: str) -> dict | None:
+    """그 효능 태그가 있는 성분 중 전성분 맨 앞의 것(바탕 성분 제외). 없으면 None."""
+    for it in items:
+        tags = tags_of.get(it["ingredient_id"]) if it["ingredient_id"] is not None else None
+        if tags and not tags.get("바탕") and effect in tags.get("효능", []):
+            return it
+    return None
+
+
+def advertised_effects(items: list[dict], tags_of: dict[int, dict], candidates) -> list[str]:
+    """내세우는 효능 후보(제품명 단서, 사용자가 누른 버튼) 중 전성분에 그 효능 성분이 하나라도 있는 것만.
+    이름이나 버튼만으로 정하지 않고 성분으로 뒷받침되는지 본다."""
+    result = []
+    for e in candidates:
+        if e not in result and backing_ingredient(items, tags_of, e):
+            result.append(e)
+    return result
 
 
 def main_effect(profile: dict[str, float]) -> str | None:
@@ -58,20 +106,6 @@ def main_effect(profile: dict[str, float]) -> str | None:
     if not profile:
         return None
     return max(profile, key=lambda e: profile[e])
-
-
-def claimed_effect(items: list[dict], tags_of: dict[int, dict]) -> str | None:
-    """제품이 내세우는 효능: 식약처 기능성 고시 성분(나이아신아마이드, 알부틴, 아데노신 등)이
-    1% 기준선 위이면서 전성분 앞쪽(config.CLAIMED_MAX_POSITION번째 안)에 있으면 그 효능.
-    여러 개면 앞쪽(많이 든) 성분의 효능. 없으면 None.
-    (수분 세럼에 나이아신아마이드를 조금 넣어 기능성 인증만 받은 경우는 뒤쪽이라 걸리지 않는다.)"""
-    for it in items:
-        if it["below_1pct"] or it["ingredient_id"] is None or it["position"] > config.CLAIMED_MAX_POSITION:
-            continue
-        effect = tags_of.get(it["ingredient_id"], {}).get("고시")
-        if effect:
-            return effect
-    return None
 
 
 def key_ingredients(items: list[dict], tags_of: dict[int, dict], count: int | None = None) -> list[dict]:
@@ -95,19 +129,25 @@ def key_ingredients(items: list[dict], tags_of: dict[int, dict], count: int | No
     return picked[:count]
 
 
-def product_main_effect(items: list[dict], tags_of: dict[int, dict], profile: dict[str, float] | None = None) -> str | None:
-    """제품의 주력 효능(병 속 액체 색). 내세우는 효능(기능성 고시 성분)이 있으면 그것,
-    없으면 효능 가중치 합이 가장 큰 효능."""
+def product_main_effect(items: list[dict], tags_of: dict[int, dict], profile: dict[str, float] | None = None,
+                        advertised=()) -> str | None:
+    """제품의 주력 효능(병 속 액체 색).
+
+    내세우는 효능(advertised_effects로 성분 확인을 거친 것)이 있으면 그중 효능 점수가 큰 것,
+    없으면 효능 가중치 합이 가장 큰 효능. (2026-12-15: '고시 성분이 5번째 안이면 그 효능' 규칙은 뺐다.
+    메디힐 마데카소사이드 더마 세럼이 나이아신아마이드 때문에 미백이 되던 문제)"""
     if profile is None:
-        profile = effect_profile(items, tags_of)
-    return claimed_effect(items, tags_of) or main_effect(profile)
+        profile = effect_profile(items, tags_of, advertised)
+    if advertised:
+        return max(advertised, key=lambda e: profile.get(e, 0.0))
+    return main_effect(profile)
 
 
 def has_trait(it: dict, tags_of: dict[int, dict], trait: str) -> bool:
     return it["ingredient_id"] is not None and trait in tags_of.get(it["ingredient_id"], {}).get("특성", [])
 
 
-def recommend_skin(items: list[dict], tags_of: dict[int, dict]) -> str:
+def recommend_skin(items: list[dict], tags_of: dict[int, dict], advertised=()) -> str:
     """피부 상태 추천: 'very_dry'(아주 건조할 때), 'dry'(건조할 때), 'oily'(유분 많을 때), 'all'(피부 상관없이).
 
     앞쪽 유분·밀폐 성분이 많을수록 리치한 제품이라 건조한 피부용으로 본다.
@@ -119,7 +159,7 @@ def recommend_skin(items: list[dict], tags_of: dict[int, dict]) -> str:
         return "very_dry"
     if oils >= config.DRY_MIN_OILS:
         return "dry"
-    if product_main_effect(items, tags_of) in config.OILY_SKIN_EFFECTS:
+    if product_main_effect(items, tags_of, advertised=advertised) in config.OILY_SKIN_EFFECTS:
         return "oily"
     return "all"
 
@@ -143,12 +183,12 @@ def recommend_time(items: list[dict], pm_anywhere: set[int], pm_above_1pct: set[
     return "both"
 
 
-def recommend_situations(items: list[dict], tags_of: dict[int, dict]) -> list[str]:
+def recommend_situations(items: list[dict], tags_of: dict[int, dict], advertised=()) -> list[str]:
     """상황 추천(여러 개 또는 없음): '예민할 때', '각질 정리할 때', '트러블 날 때'.
 
     그 상황에 맞는 효능의 가중치가 주력 효능의 SITUATION_RATIO 이상일 때 추천한다.
     """
-    profile = effect_profile(items, tags_of)
+    profile = effect_profile(items, tags_of, advertised)
     top = main_effect(profile)
     if top is None:
         return []
@@ -258,15 +298,16 @@ VERDICT_ORDER = {"No": 2, "Know": 1, "Now": 0}  # 여러 제품과 비교했을 
 def compare(new: dict, owned: dict) -> dict:
     """사려는 제품(new)과 보유 제품(owned) 하나를 비교한다.
 
-    제품 모양: {"items": [...], "category": "세럼", "skin_use": "all"}
+    제품 모양: {"items": [...], "category": "세럼", "skin_use": "all", "advertised": ["수분"](없어도 됨)}
     반환: 성분 점수, 효능 점수, 유사도, 판정, 겹친 성분 열쇠와 가중치
     """
     wa, wb = ingredient_weights(new["items"]), ingredient_weights(owned["items"])
     tags = new["tags_of"]
-    pa, pb = effect_profile(new["items"], tags), effect_profile(owned["items"], tags)
+    adv_a, adv_b = new.get("advertised", ()), owned.get("advertised", ())
+    pa, pb = effect_profile(new["items"], tags, adv_a), effect_profile(owned["items"], tags, adv_b)
     ing, eff = ingredient_score(wa, wb), effect_score(pa, pb)
     sim = ing * config.INGREDIENT_RATIO + eff * config.EFFECT_RATIO
-    main_a, main_b = product_main_effect(new["items"], tags, pa), product_main_effect(owned["items"], tags, pb)
+    main_a, main_b = product_main_effect(new["items"], tags, pa, adv_a), product_main_effect(owned["items"], tags, pb, adv_b)
     result = verdict(sim, same_purpose(new["category"], owned["category"]),
                      new["skin_use"] == owned["skin_use"], main_a is not None and main_a == main_b)
     # 겹친 성분: 가중치가 큰 순서, 같으면 사려는 제품의 전성분 순서

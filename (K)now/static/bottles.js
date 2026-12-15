@@ -49,6 +49,7 @@ const EFFECT_VARS = {
   "수분": "--eff-hydration", "보습": "--eff-moisture", "미백·톤": "--eff-brightening", "주름": "--eff-wrinkle",
   "탄력": "--eff-firming", "진정": "--eff-soothing", "각질": "--eff-exfoliating", "장벽": "--eff-barrier",
   "항산화": "--eff-antioxidant", "피지·모공": "--eff-sebum", "트러블": "--eff-trouble", "재생": "--eff-repair",
+  "흔적": "--eff-mark",
 };
 function effectColor(effect) {
   return `var(${EFFECT_VARS[effect] || "--eff-none"})`;

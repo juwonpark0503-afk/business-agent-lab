@@ -19,6 +19,8 @@
         <button id="profile-add" class="menu-item">+ 프로필 만들기</button>
         <button id="export" class="menu-item">이 선반 내보내기</button>
         <button id="import" class="menu-item">선반 가져오기</button>
+        <!-- 임시: 두 방식을 써 보고 고르기 위한 시험 스위치(static/effects.js). 고르면 지운다 -->
+        <div id="test-switches"></div>
       </div>
       <input type="file" id="import-file" accept=".json,application/json" hidden>
     </div>
@@ -61,6 +63,11 @@
         </label>
         <label>제품명 <input name="name" required autocomplete="off"></label>
         <label>브랜드 <input name="brand" autocomplete="off"></label>
+        <!-- 내세우는 효능 버튼(시험 중인 B 방식): 이름에 효능 단어가 없을 때만 보인다(static/effects.js) -->
+        <fieldset id="f-claim" class="claim" hidden>
+          <legend>이 제품이 내세우는 효능 <span class="muted small">(광고에서 본 게 있으면 눌러 주세요 · 선택)</span></legend>
+          <div class="claim-chips"></div>
+        </fieldset>
         <div class="two">
           <label>산 가격(원) <input name="price" inputmode="numeric" placeholder="실제로 낸 돈" autocomplete="off"></label>
           <label>용량 <input name="volume" inputmode="decimal" placeholder="예: 50" autocomplete="off"></label>
@@ -138,6 +145,11 @@
         </label>
         <label>제품명 <input name="name" autocomplete="off"></label>
         <label>브랜드 <input name="brand" autocomplete="off"></label>
+        <!-- 내세우는 효능 버튼(시험 중인 B 방식): 이름에 효능 단어가 없을 때만 보인다(static/effects.js) -->
+        <fieldset id="c-claim" class="claim" hidden>
+          <legend>이 제품이 내세우는 효능 <span class="muted small">(광고에서 본 게 있으면 눌러 주세요 · 선택)</span></legend>
+          <div class="claim-chips"></div>
+        </fieldset>
         <div class="two">
           <label>가격(원) <input name="price" inputmode="numeric" autocomplete="off"></label>
           <label>용량 <input name="volume" inputmode="decimal" placeholder="예: 50" autocomplete="off"></label>
@@ -166,6 +178,7 @@
   </nav>
   <script src="/bottles.js"></script>
   <script src="/app.js"></script>
+  <script src="/effects.js"></script>
   <script src="/shelf.js"></script>
   <script src="/check.js"></script>
   <script src="/ledger.js"></script>

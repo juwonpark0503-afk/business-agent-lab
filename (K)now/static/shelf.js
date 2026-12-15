@@ -120,17 +120,13 @@ $("skin-line").addEventListener("click", async (e) => {
 
 // ---- 제품 상세(아래에서 올라오는 판) ----
 function openSheet(p) {
-  const others = p.effects.slice(1).map((e) => e.name);
   const row = (label, value) => (value ? `<dt>${label}</dt><dd>${value}</dd>` : "");
   $("sheet").innerHTML = `
     <div class="sheet-head">
       <div><h3 id="sheet-name">${esc(p.name)}</h3><p class="muted small">${esc(p.brand ?? "")}</p></div>
       <button class="small" id="sheet-close">닫기</button>
     </div>
-    <p class="effect-line">
-      <span class="swatch" style="background:${effectColor(p.main_effect)}"></span>
-      주력 효능 <strong>${esc(p.main_effect ?? "모름")}</strong>${others.length ? ` · 보조 효능: ${others.map(esc).join(", ")}` : ""}
-    </p>
+    ${explainHTML(p)}
     ${keyIngredientsHTML(p.key_ingredients)}
     ${p.dormant ? `<p class="state-note">휴면 중: 지금 피부(${esc(currentSkin.skin_type)})에는 맞지 않는 '${esc(p.skin_label)}' 제품이라 쉬는 중이에요.</p>` : ""}
     ${p.asleep ? `<p class="state-note">6개월 넘게 손대지 않았어요(마지막: ${esc(p.last_touched)}). 쓰고 있다면 남은 양을 저장해 주세요.</p>` : ""}
@@ -158,6 +154,7 @@ function openSheet(p) {
       <button id="sheet-save">남은 양 저장하기</button>
     </div>`;
   $("sheet").hidden = $("sheet-back").hidden = false;
+  bindExplain($("sheet")); // effects.js: 방식 1의 병 누르기
   $("sheet-range").addEventListener("input", (e) => ($("sheet-pct").textContent = e.target.value + "%"));
   $("sheet-close").addEventListener("click", closeSheet);
   $("sheet-edit").addEventListener("click", () => { closeSheet(); openEdit(p.id); });
@@ -210,6 +207,7 @@ function openAdd() {
   $("f-preview").textContent = "";
   $("f-conc").innerHTML = "";
   $("f-container-wrap").hidden = true;
+  setClaims("f", []); // effects.js: 내세우는 효능 버튼(B 방식)
   document.querySelectorAll('.use-group input + span').forEach((s) => (s.dataset.rec = ""));
   showUseReasons(null);
   showView("add");
@@ -228,6 +226,7 @@ async function openEdit(id) {
   form.elements.pao_months.value = p.pao_months ?? "";
   if (p.container) form.elements.container.value = p.container;
   $("f-container-wrap").hidden = p.category !== "크림";
+  setClaims("f", p.claimed_effects);
   for (const k of ["skin_use", "season", "time_of_day"]) {
     const r = form.querySelector(`input[name="${k}"][value="${p[k]}"]`);
     if (r) r.checked = true;
@@ -264,17 +263,26 @@ $("f-ingredients").addEventListener("input", () => {
   clearTimeout(previewTimer);
   previewTimer = setTimeout(previewIngredients, 500);
 });
+// 제품명과 내세우는 효능 버튼도 주력 효능을 바꾸므로 다시 읽는다(전성분이 있을 때만)
+for (const el of [form.elements.name, $("f-claim")]) {
+  el.addEventListener(el === form.elements.name ? "input" : "change", () => {
+    if (!$("f-ingredients").value.trim()) return;
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(() => previewIngredients(editingId === null), 500);
+  });
+}
 async function previewIngredients(pickSeason = true) {
   const text = $("f-ingredients").value;
   if (!text.trim()) { $("f-preview").textContent = ""; showUseReasons(null); return; }
   const res = await fetch("/api/products/preview", {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }),
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text, name: form.elements.name.value, claimed_effects: pickedClaims("f") }),
   });
   const data = await res.json();
   if (!res.ok) { $("f-preview").textContent = data.detail; showUseReasons(null); return; }
   $("f-preview").textContent = `성분 ${data.count}개를 읽었어요` +
     (data.unknown ? ` (사전에 없는 성분 ${data.unknown}개)` : "") +
-    ` · 주력 효능: ${data.main_effect ?? "모름"}`;
+    ` · 주력 효능: ${data.main_effect ?? "모름"} (${data.why})`;
   // 쓰는 시기 네 가지: 추천한 값을 골라 두고 "추천" 표시를 붙인다. 사용자가 바꿀 수 있다.
   for (const k of ["skin_use", "season", "time_of_day"]) {
     form.querySelectorAll(`input[name="${k}"]`).forEach((r) => {
@@ -345,6 +353,7 @@ form.addEventListener("submit", async (e) => {
     situations: f.getAll("situations"),
     raw_ingredients: f.get("raw_ingredients"),
     concentrations,
+    claimed_effects: pickedClaims("f"),
   };
   if (body.pao_months !== null && !Number.isInteger(body.pao_months)) {
     formError("개봉 후 사용기간은 개월 수를 숫자로 적어 주세요. 예: 12"); return;

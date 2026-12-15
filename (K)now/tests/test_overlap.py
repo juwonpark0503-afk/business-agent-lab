@@ -3,7 +3,7 @@
 기준값은 바뀔 수 있으므로 숫자를 직접 쓰지 않고 config에서 읽어 비교한다.
 """
 from app.core import config
-from app.core.overlap import (claimed_effect, effect_profile, key_ingredients, main_effect, product_main_effect, recommend_season, recommend_situations, recommend_skin,
+from app.core.overlap import (advertised_effects, effect_profile, effect_shares, name_hints, key_ingredients, main_effect, product_main_effect, recommend_season, recommend_situations, recommend_skin,
                               recommend_time, weight)
 
 # 가짜 사전: 1=히알루론산(수분), 2=나이아신아마이드(미백·톤), 3=시어버터(보습, 유분·밀폐), 4=페녹시에탄올(태그 없음)
@@ -47,23 +47,55 @@ def test_바탕_성분은_효능_점수에_비율만큼만():
     assert effect_profile(its, TAGS_RULES) == {"수분": expected}
 
 
-def test_기능성_고시_성분이_1퍼센트_위에_있으면_주력_효능():
-    # 진정 성분이 훨씬 많아도, 미백 고시 성분이 기준선 위에 있으면 주력은 미백·톤 (구달 청귤 잡티케어 세럼)
+def test_고시_성분은_효능_분포에서_배수로_센다():
     its = items(22, 22, 22, 22, 21, 22, 22)
-    assert main_effect(effect_profile(its, TAGS_RULES)) == "진정"
-    assert claimed_effect(its, TAGS_RULES) == "미백·톤"
-    assert product_main_effect(its, TAGS_RULES) == "미백·톤"
-    # 효능 분포에서도 고시 효능만 배수로 센다(같은 성분의 다른 효능 '장벽'은 그대로)
     profile = effect_profile(its, TAGS_RULES)
+    # 고시 효능만 배수로 센다(같은 성분의 다른 효능 '장벽'은 그대로)
     assert profile["미백·톤"] == weight(5, False) * config.CLAIMED_EFFECT_FACTOR
     assert profile["장벽"] == weight(5, False)
-    # 전성분 뒤쪽(5번째 다음)이면 내세우는 효능으로 보지 않는다(아누아: 수분 세럼에 나이아신아마이드 7번째)
-    its = items(22, 22, 22, 22, 22, 22, 21)
-    assert claimed_effect(its, TAGS_RULES) is None
-    # 기준선 아래에만 있으면(아데노신처럼 조금 넣은 경우) 내세우는 효능으로 보지 않는다
-    its = items(22, 22, 21, line_after=2)
-    assert claimed_effect(its, TAGS_RULES) is None
+    # 고시 성분이 앞쪽에 있어도 주력 효능을 정하지 않는다(규칙 ⑥ 뺌: 메디힐 마데카소사이드 더마 세럼)
     assert product_main_effect(its, TAGS_RULES) == "진정"
+
+
+HINTS = {"주름": ["퍼밍", "링클"], "탄력": ["퍼밍"], "미백·톤": ["잡티", "톤"], "수분": ["아쿠아"]}
+
+
+def test_제품명_단서():
+    found = name_hints("블랙 스네일 글로우 퍼밍 크림", HINTS)
+    assert found == [{"effect": "주름", "words": ["퍼밍"]}, {"effect": "탄력", "words": ["퍼밍"]}]
+    assert name_hints("톤앤 스팟", HINTS)[0]["effect"] == "미백·톤"
+    assert name_hints("마데카소사이드 더마 세럼", HINTS) == []
+
+
+def test_내세우는_효능은_성분으로_뒷받침될_때만():
+    its = items(22, 1, 21)  # 진정, 수분, 미백 고시
+    assert advertised_effects(its, TAGS_RULES, ["미백·톤", "주름", "수분"]) == ["미백·톤", "수분"]
+    # 바탕 성분만 있는 효능은 뒷받침으로 보지 않는다
+    assert advertised_effects(items(20, 22), TAGS_RULES, ["수분"]) == []
+
+
+def test_내세우는_효능이_있으면_주력_효능():
+    its = items(22, 22, 22, 1, 21)
+    assert product_main_effect(its, TAGS_RULES) == "진정"
+    assert product_main_effect(its, TAGS_RULES, advertised=["수분"]) == "수분"
+    # 여러 개면 효능 점수가 큰 것
+    assert product_main_effect(its, TAGS_RULES, advertised=["수분", "미백·톤"]) == "미백·톤"
+
+
+def test_내세우는_효능과_겹치는_효능에만_센다():
+    # 21은 미백·톤과 장벽. 장벽을 내세우면 미백·톤에는 세지 않는다
+    its = items(21, 22)
+    assert "미백·톤" in effect_profile(its, TAGS_RULES)
+    profile = effect_profile(its, TAGS_RULES, ["장벽"])
+    assert "미백·톤" not in profile and profile["장벽"] == weight(1, False)
+    # 겹치는 효능이 없는 성분은 그대로
+    assert profile["진정"] == weight(2, False)
+
+
+def test_효능_비율은_합이_100():
+    shares = effect_shares({"수분": 2.0, "진정": 1.0, "보습": 1.0})
+    assert shares[0]["name"] == "수분" and sum(x["pct"] for x in shares) == 100
+    assert effect_shares({}) == []
 
 
 def test_사전에_없는_성분은_효능에_넣지_않는다():
