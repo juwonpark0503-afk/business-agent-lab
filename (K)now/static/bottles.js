@@ -46,8 +46,8 @@ function shapeKey(category, container) {
 
 // 효능 이름 -> 색 변수(static/style.css). 색 값은 CSS 한 곳에서만 관리한다.
 const EFFECT_VARS = {
-  "수분": "--eff-hydration", "보습": "--eff-moisture", "미백·톤": "--eff-brightening", "주름": "--eff-wrinkle",
-  "탄력": "--eff-firming", "진정": "--eff-soothing", "각질": "--eff-exfoliating", "장벽": "--eff-barrier",
+  "수분": "--eff-hydration", "보습·장벽": "--eff-moisture", "미백·톤": "--eff-brightening", "주름": "--eff-wrinkle",
+  "탄력": "--eff-firming", "진정": "--eff-soothing", "각질": "--eff-exfoliating",
   "항산화": "--eff-antioxidant", "피지·모공": "--eff-sebum", "트러블": "--eff-trouble", "재생": "--eff-repair",
   "흔적": "--eff-mark",
 };

@@ -8,13 +8,12 @@
   /* 효능별 병 속 액체 색(2026-11-23 사용자가 고름: 또렷한 안에서 채도 20% 낮춤).
      이름은 영어로 둔다. 효능 이름과의 연결은 static/bottles.js의 EFFECT_VARS. */
   --eff-hydration: #C3E2F4;   /* 수분 */
-  --eff-moisture: #74ACD9;    /* 보습 */
+  --eff-moisture: #74ACD9;    /* 보습·장벽(2026-12-15 보습과 장벽을 합침. 색은 사용자 확인 전) */
   --eff-brightening: #F3D262; /* 미백·톤 */
   --eff-wrinkle: #9770B6;     /* 주름 */
   --eff-firming: #E48A79;     /* 탄력 */
   --eff-soothing: #A8D6AD;    /* 진정 */
   --eff-exfoliating: #BBD15E; /* 각질 */
-  --eff-barrier: #4D60A7;     /* 장벽 */
   --eff-antioxidant: #885D3F; /* 항산화 */
   --eff-sebum: #5BB2A9;       /* 피지·모공 */
   --eff-trouble: #508C5E;     /* 트러블 */

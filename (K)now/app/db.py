@@ -178,6 +178,22 @@ def init_db() -> None:
                 "INSERT OR IGNORE INTO tag (name, kind) VALUES (?, ?)",
                 (tag["name"], tag["kind"]),
             )
+        # 시드에서 빠진 태그는 지운다(2026-12-15: '보습'과 '장벽'을 '보습·장벽' 하나로 합침)
+        names = [t["name"] for t in seed["tags"]]
+        old = f"SELECT id FROM tag WHERE name NOT IN ({','.join('?' * len(names))})"
+        conn.execute(f"DELETE FROM ingredient_tag WHERE tag_id IN ({old})", names)
+        conn.execute(f"DELETE FROM tag WHERE id IN ({old})", names)
+        # 눌러 둔 '내세우는 효능' 버튼 값도 옮긴다(보습, 장벽 -> 보습·장벽). 이미 옮긴 값은 그대로.
+        merged = {"보습": "보습·장벽", "장벽": "보습·장벽"}
+        for table in ("product", "check_result"):
+            for r in conn.execute(f"SELECT id, claimed_effects FROM {table} WHERE claimed_effects != ''").fetchall():
+                new = []
+                for e in r["claimed_effects"].split(","):
+                    e = merged.get(e, e)
+                    if e not in new:
+                        new.append(e)
+                if ",".join(new) != r["claimed_effects"]:
+                    conn.execute(f"UPDATE {table} SET claimed_effects = ? WHERE id = ?", (",".join(new), r["id"]))
         seed_ingredients(conn)
         refresh_products(conn)
         backfill_ledger(conn)
