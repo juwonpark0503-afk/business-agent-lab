@@ -31,9 +31,31 @@ def split_ingredients(text: str) -> list[str]:
         else:
             buf.append(ch)
     parts.append("".join(buf))
+    # 쉼표 등이 하나도 없이 띄어쓰기로만 나열된 전성분(예: 닥터지 블랙 스네일 크림을 복사한 글)은
+    # 띄어쓰기로 나눈다. 성분 이름은 원래 띄어 쓰지 않으므로, 구분자가 있는 글에는 쓰지 않는다.
+    if len(parts) == 1:
+        parts = _split_spaces(parts[0])
     # 앞뒤 공백, 끝의 마침표, 각주 표시(*)를 지우고 빈 칸은 버린다.
     cleaned = [p.strip().strip("*").rstrip(".").strip() for p in parts]
     return [p for p in cleaned if p]
+
+
+def _split_spaces(text: str) -> list[str]:
+    """띄어쓰기로 나눈다. 괄호 안("(1,080 ppm)")은 나누지 않고, "1,2- 헥산다이올"처럼 하이픈으로 끝난 조각은 다음과 붙인다."""
+    parts, buf, depth = [], [], 0
+    for ch in text:
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth = max(0, depth - 1)
+        if ch.isspace() and depth == 0:
+            if buf and buf[-1] != "-":
+                parts.append("".join(buf))
+                buf = []
+        else:
+            buf.append(ch)
+    parts.append("".join(buf))
+    return parts
 
 
 def normalize(name: str) -> str:
