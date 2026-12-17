@@ -161,6 +161,8 @@ function openSheet(p) {
       ${row("카테고리", esc(p.category + (p.container ? " · " + p.container : "")))}
       ${row("쓰는 시기", esc([p.skin_label, p.season_label, p.time_label].filter(Boolean).join(" · ")))}
       ${row("상황", esc(p.situations.join(", ")))}
+      ${row("피할 때", p.avoid.length ? esc(p.avoid.join(", ")) + "는 피하세요" : "")}
+      ${row("자극 주의", p.irritants.length ? `<span class="mark">자극</span> ${esc(p.irritants.join(", "))} <span class="muted small">(1%보다 많이 들어 있을 수 있어요)</span>` : "")}
       ${row("산 가격", won(p.price))}
       ${row("용량", esc(p.volume ?? ""))}
       ${row("개봉일", p.opened_on ? esc(p.opened_on) : "안 뜯음")}
@@ -259,6 +261,7 @@ async function openEdit(id) {
     if (r) r.checked = true;
   }
   form.querySelectorAll('input[name="situations"]').forEach((c) => (c.checked = p.situations.includes(c.value)));
+  form.querySelectorAll('input[name="avoid"]').forEach((c) => (c.checked = p.avoid.includes(c.value)));
   if (p.remaining_pct != null) { form.elements.remaining.value = p.remaining_pct; $("f-remaining-text").textContent = p.remaining_pct + "%"; }
   else $("f-remaining-text").textContent = "지금은 개봉일과 기한으로 추정하고 있어요. 움직이면 그 값으로 정해요";
   for (const c of p.concentrations) {
@@ -322,6 +325,11 @@ async function previewIngredients(pickSeason = true) {
     c.nextElementSibling.dataset.rec = rec ? "추천" : "";
     if (pickSeason) c.checked = rec;
   });
+  form.querySelectorAll('input[name="avoid"]').forEach((c) => {
+    const rec = data.use.avoid.includes(c.value);
+    c.nextElementSibling.dataset.rec = rec ? "추천" : "";
+    if (pickSeason) c.checked = rec;
+  });
   showUseReasons(data.use);
   // 고치는 중이라 이미 고른 값이 추천과 다르면 고른 값이 보이게 펼친다
   if (!pickSeason) $("f-use-pick").open = useDiffers(data.use);
@@ -339,14 +347,15 @@ function showUseReasons(use) {
     ["계절", label("season"), use.reasons.season],
     ["하루 중", label("time_of_day"), use.reasons.time_of_day],
     ["상황", use.situations.join(", ") || "따로 없음", use.reasons.situations],
+    ["피할 때", use.avoid.length ? use.avoid.join(", ") + "는 피하세요" : "따로 없음", use.reasons.avoid],
   ];
   $("f-use-reasons").innerHTML = rows.map(([k, v, why]) =>
     `<dt>${k}</dt><dd><strong>${esc(v)}</strong><span class="muted small">${esc(why)}</span></dd>`).join("");
 }
 function useDiffers(use) {
   const f = new FormData(form);
-  const picked = f.getAll("situations").sort().join(",");
-  return ["skin_use", "season", "time_of_day"].some((k) => f.get(k) !== use[k]) || picked !== [...use.situations].sort().join(",");
+  const same = (k) => f.getAll(k).sort().join(",") === [...use[k]].sort().join(",");
+  return ["skin_use", "season", "time_of_day"].some((k) => f.get(k) !== use[k]) || !same("situations") || !same("avoid");
 }
 
 $("f-conc-add").addEventListener("click", () => {
@@ -378,6 +387,7 @@ form.addEventListener("submit", async (e) => {
     remaining_pct: remainingTouched ? Number(f.get("remaining")) : null,
     skin_use: f.get("skin_use"), season: f.get("season"), time_of_day: f.get("time_of_day"),
     situations: f.getAll("situations"),
+    avoid: f.getAll("avoid"),
     raw_ingredients: f.get("raw_ingredients"),
     concentrations,
     claimed_effects: pickedClaims("f"),
@@ -415,3 +425,12 @@ function updateUseBy() {
   $("f-useby").innerHTML = `이 날까지 쓰세요: <strong>${dates[0]}</strong> <span class="muted">(${why})</span>`;
 }
 for (const id of ["f-opened", "f-expires", "f-pao"]) $(id).addEventListener("input", updateUseBy);
+
+// '예민할 때 쓰기'와 '예민할 때는 피하기'는 함께 고를 수 없다: 하나를 고르면 다른 하나를 끈다
+form.addEventListener("change", (e) => {
+  const t = e.target;
+  if (!t.checked || !["situations", "avoid"].includes(t.name)) return;
+  const other = t.name === "situations" ? "avoid" : "situations";
+  const o = form.querySelector(`input[name="${other}"][value="${t.value}"]`);
+  if (o) o.checked = false;
+});

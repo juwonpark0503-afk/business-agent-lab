@@ -383,6 +383,15 @@
     {"ko": "카라멜", "en": "Caramel", "aka": [], "tags": [], "src": "초안", "role": "색을 내는 성분"},
     {"ko": "티타늄디옥사이드", "en": "Titanium Dioxide", "aka": [], "tags": [], "src": "초안", "role": "흰색·펄을 내는 가루(크림 속 적은 양은 자외선 차단 목적 아님)"},
     {"ko": "합성플루오르플로고파이트", "en": "Synthetic Fluorphlogopite", "aka": [], "tags": [], "src": "초안", "role": "펄을 내는 합성 운모"},
-    {"ko": "적색산화철", "en": "CI 77491", "aka": [], "tags": [], "src": "초안", "role": "붉은 색을 내는 성분"}
+    {"ko": "적색산화철", "en": "CI 77491", "aka": [], "tags": [], "src": "초안", "role": "붉은 색을 내는 성분"},
+    {"ko": "피이지-90", "en": "PEG-90", "aka": ["PEG-90"], "tags": ["수분"], "src": "초안", "role": "물에 잘 녹는 고분자. 물을 붙잡고 질감을 만든다"},
+    {"ko": "알테로모나스발효추출물", "en": "Alteromonas Ferment Extract", "aka": [], "tags": ["수분"], "src": "초안", "unsure": true, "role": "바다 미생물 발효물. 수분을 붙잡는 보습 성분으로 쓰인다"},
+    {"ko": "실크추출물", "en": "Silk Extract", "aka": [], "tags": ["보습·장벽"], "src": "초안", "unsure": true, "role": "실크 단백질 추출물. 얇은 막으로 피부를 부드럽게 한다"},
+    {"ko": "염소유추출물", "en": "Goat Milk Extract", "aka": ["산양유추출물"], "tags": ["보습·장벽"], "src": "초안", "role": "산양유 추출물. 피부를 부드럽고 촉촉하게 한다"},
+    {"ko": "트로폴론", "en": "Tropolone", "aka": [], "tags": [], "src": "초안", "unsure": true, "role": "균이 자라지 않게 돕는 성분(보존제 대신 쓰이기도 함)"},
+    {"ko": "폴리글리세릴-3다이스테아레이트", "en": "Polyglyceryl-3 Distearate", "aka": [], "tags": [], "src": "초안", "role": "유화제(물과 기름을 섞어 준다)"},
+    {"ko": "글리세릴스테아레이트에스이", "en": "Glyceryl Stearate SE", "aka": ["글리세릴스테아레이트SE"], "tags": ["보습·장벽", "유분·밀폐"], "src": "초안", "role": "물과 기름을 섞는 유화제. 피부를 부드럽게 한다"},
+    {"ko": "글리세릴스테아레이트시트레이트", "en": "Glyceryl Stearate Citrate", "aka": [], "tags": [], "src": "초안", "role": "유화제(물과 기름을 섞어 준다)"},
+    {"ko": "폴리글리세릴-3메틸글루코오스다이스테아레이트", "en": "Polyglyceryl-3 Methylglucose Distearate", "aka": [], "tags": [], "src": "초안", "role": "유화제(물과 기름을 섞어 준다)"}
   ]
 }

@@ -18,7 +18,8 @@ router = APIRouter(prefix="/api")
 SKIN_USES = {"very_dry": "아주 건조할 때", "dry": "건조할 때", "all": "피부 상관없이", "oily": "유분 많을 때"}
 SEASONS = {"winter": "겨울", "transition": "환절기", "summer": "여름", "all": "연중"}
 TIMES = {"am": "아침", "pm": "저녁", "both": "아침저녁"}
-SITUATIONS = list(config.SITUATION_EFFECTS)  # 예민할 때, 각질 정리할 때, 트러블 날 때
+SITUATIONS = list(config.SITUATION_EFFECTS)
+AVOIDS = list(config.AVOIDS)  # 예민할 때, 각질 정리할 때, 트러블 날 때
 CONTAINERS = {"크림": ["단지", "튜브"]}  # 카테고리별로 고를 수 있는 용기. 없으면 기본 모양 하나
 EFFECTS = list(load_name_hints())  # 효능 13개(내세우는 효능 버튼에 쓴다)
 
@@ -139,6 +140,7 @@ def recommend_use(conn, items: list[dict], tags: dict, advertised=()) -> dict:
         "season": overlap.recommend_season(skin),
         "time_of_day": overlap.recommend_time(items, pm_any, pm_acid, am),
         "situations": overlap.recommend_situations(items, tags, advertised),
+        "avoid": overlap.recommend_avoid(items, tags),
     }
     use["reasons"] = use_reasons(items, tags, use, pm_any | pm_acid, am, advertised)
     return use
@@ -174,12 +176,21 @@ def use_reasons(items: list[dict], tags: dict, use: dict, pm_ids: set[int], am_i
            "각질 정리할 때": "각질 성분이 많아 각질을 정리할 때 좋아요.",
            "트러블 날 때": "트러블 성분이 많아 트러블이 났을 때 좋아요."}
     situations = [why[x] for x in use["situations"]]
-    irritants = [_plain(it["raw_name"]) for it in items
-                 if not it["below_1pct"] and overlap.has_trait(it, tags, "자극 주의")]
-    if irritants:
-        situations.append(f"자극 주의 성분({', '.join(irritants[:3])})이 많이 들어 있어 예민할 때는 피하는 게 좋아요.")
     return {"skin_use": skin, "season": season, "time_of_day": time,
-            "situations": " ".join(situations) or "특별히 맞춰 쓸 상황은 없어요."}
+            "situations": " ".join(situations) or "특별히 맞춰 쓸 상황은 없어요.",
+            "avoid": avoid_reason(items, tags)}
+
+
+def irritant_names(items: list[dict], tags: dict) -> list[str]:
+    """1% 기준선 위 자극 주의 성분의 화면용 이름."""
+    return [_plain(it["raw_name"]) for it in overlap.irritants_above_line(items, tags)]
+
+
+def avoid_reason(items: list[dict], tags: dict) -> str:
+    names = irritant_names(items, tags)
+    if names:
+        return f"자극이 될 수 있는 성분({', '.join(names[:3])})이 1%보다 많이 들어 있을 수 있어요. 예민할 때는 피하세요."
+    return "자극 주의 성분이 많이 들어 있지 않아요."
 
 
 def _split(text: str | None) -> list[str]:
@@ -205,6 +216,7 @@ class NewProduct(BaseModel):
     season: str = "all"
     time_of_day: str = "both"
     situations: list[str] = []
+    avoid: list[str] | None = None   # 피할 때. None이면(옛 화면·확인하기 '샀어요') 전성분으로 추천한 값
     container: str | None = None
     raw_ingredients: str
     concentrations: list[Concentration] = []
@@ -251,6 +263,8 @@ def _save(conn, profile_id: int, body: NewProduct, product_id: int | None = None
         raise HTTPException(400, "쓰는 시기(피부 상태, 계절, 하루 중)를 하나씩 골라 주세요.")
     if any(x not in SITUATIONS for x in body.situations):
         raise HTTPException(400, "상황은 목록에 있는 것만 골라 주세요.")
+    if body.avoid and any(x not in AVOIDS for x in body.avoid):
+        raise HTTPException(400, "피할 때는 목록에 있는 것만 골라 주세요.")
     if body.remaining_pct is not None and not 0 <= body.remaining_pct <= 100:
         raise HTTPException(400, "남은 양은 0에서 100 사이로 정해 주세요.")
     if body.pao_months is not None and not 1 <= body.pao_months <= 60:
@@ -276,12 +290,15 @@ def _save(conn, profile_id: int, body: NewProduct, product_id: int | None = None
         if ing is None or ing not in {it["ingredient_id"] for it in items}:
             raise HTTPException(400, f"'{c.ingredient}'을 전성분에서 찾지 못했어요. 전성분에 적힌 이름으로 골라 주세요.")
         conc_ids.append((ing, c.percent))
+    avoid = body.avoid if body.avoid is not None else overlap.recommend_avoid(items, load_tags(conn))
+    # '예민할 때 쓰기'와 '예민할 때 피하기'는 함께 고를 수 없다: 피하기가 앞선다
+    situations = [x for x in body.situations if x not in avoid]
 
     fields = {"category_id": cat["id"], "name": name, "brand": (body.brand or "").strip() or None, "price": body.price,
               "volume": clean_volume(body.volume), "opened_on": opened, "expires_on": expires,
               "pao_months": body.pao_months, "skin_use": body.skin_use, "season": body.season,
-              "time_of_day": body.time_of_day, "situations": ",".join(body.situations),
-              "raw_ingredients": body.raw_ingredients, "container": container,
+              "time_of_day": body.time_of_day, "situations": ",".join(situations),
+              "avoid": ",".join(avoid), "raw_ingredients": body.raw_ingredients, "container": container,
               "claimed_effects": ",".join(e for e in body.claimed_effects if e in EFFECTS)}
     if body.remaining_pct is not None:
         fields["remaining_pct"] = body.remaining_pct
@@ -348,7 +365,8 @@ def get_product(product_id: int):
             " WHERE pc.product_id = ?", (product_id,))]
     keys = ["id", "category", "name", "brand", "price", "volume", "opened_on", "expires_on", "pao_months",
             "remaining_pct", "skin_use", "season", "time_of_day", "container", "raw_ingredients"]
-    return {**{k: r[k] for k in keys}, "situations": _split(r["situations"]), "concentrations": conc,
+    return {**{k: r[k] for k in keys}, "situations": _split(r["situations"]), "avoid": _split(r["avoid"]),
+            "concentrations": conc,
             "claimed_effects": _split(r["claimed_effects"])}
 
 
@@ -425,7 +443,8 @@ def load_owned(conn, profile_id: int) -> list[dict]:
             "skin_use": r["skin_use"], "skin_label": SKIN_USES.get(r["skin_use"], ""),
             "season": r["season"], "season_label": SEASONS.get(r["season"], ""),
             "time_of_day": r["time_of_day"], "time_label": TIMES.get(r["time_of_day"], ""),
-            "situations": _split(r["situations"]),
+            "situations": _split(r["situations"]), "avoid": _split(r["avoid"]),
+            "irritants": irritant_names(items, tags),                       # 자극 주의 표시
             "main_effect": main, "effects": _sorted_effects(profile)[:3],
             **explain(items, tags, profile, adv, main),
             "remaining": remaining, "remaining_estimated": estimated,

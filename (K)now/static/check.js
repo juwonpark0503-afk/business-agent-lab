@@ -56,6 +56,7 @@ function renderResult(d) {
   const u = d.use_labels;
   lines.push(`<li><span class="k">쓰는 시기</span> ${esc([u.skin_use, u.season, u.time_of_day].join(" · "))}` +
     (u.situations.length ? ` · ${esc(u.situations.join(", "))}` : "") + ` <span class="muted">(전성분으로 추천)</span></li>`);
+  if (u.avoid.length) lines.push(`<li><span class="k">피할 때</span> <span class="mark">자극</span> ${esc(u.avoid_reason)}</li>`);
   if (d.revisit) lines.push(`<li><span class="k">살 시점</span> ${esc(d.revisit.text)}</li>`);
   if (d.money) lines.push(`<li><span class="k">묶인 돈</span> ${esc(d.money.text)}</li>`);
   for (const c of d.conc_diffs) lines.push(`<li><span class="k">농도</span> ${esc(c)}</li>`);

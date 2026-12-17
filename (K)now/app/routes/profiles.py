@@ -85,7 +85,7 @@ def add_skin(profile_id: int, body: SkinRecord):
 # 제품은 카테고리를 id가 아니라 이름으로 저장한다. 다른 컴퓨터의 DB에서도 읽히게 하기 위해서다.
 # 성분 분해(product_ingredient)는 전성분 원문에서 다시 만들 수 있으므로 원문만 담는다.
 PRODUCT_FIELDS = ["name", "brand", "price", "volume", "opened_on", "expires_on", "raw_ingredients",
-                  "skin_use", "season", "time_of_day", "situations",
+                  "skin_use", "season", "time_of_day", "situations", "avoid",
                   "remaining_pct", "remaining_set_on", "container", "pao_months", "created_on", "claimed_effects"]
 # 장부는 제품 id 없이 내용만 담는다(가져온 쪽 DB에서는 id가 달라지므로).
 LEDGER_FIELDS = ["entry_on", "kind", "product_name", "amount"]

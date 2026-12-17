@@ -139,6 +139,7 @@ ADDED_COLUMNS = [
     ("product", "season", "TEXT"),
     ("product", "time_of_day", "TEXT"),
     ("product", "situations", "TEXT"),
+    ("product", "avoid", "TEXT"),  # 피할 때(쉼표로 여러 개): 지금은 '예민할 때'만
     ("product", "created_on", "TEXT"),
     ("check_result", "volume", "TEXT"),  # 사려는 제품의 용량(예: 50ml). '샀어요'면 제품에 그대로 옮긴다
     ("check_result", "brand", "TEXT"),
@@ -199,6 +200,20 @@ def init_db() -> None:
         seed_ingredients(conn)
         refresh_products(conn)
         backfill_ledger(conn)
+        backfill_avoid(conn)
+
+
+def backfill_avoid(conn: sqlite3.Connection) -> None:
+    """'피할 때' 칸을 만들기 전에 올린 제품(avoid가 비어 있음)은 전성분으로 추천한 값을 한 번 채운다."""
+    from app.core import overlap
+
+    tags = load_tags(conn)
+    for p in conn.execute("SELECT id, situations FROM product WHERE avoid IS NULL").fetchall():
+        items = [dict(x) for x in conn.execute(
+            "SELECT position, raw_name, ingredient_id, below_1pct FROM product_ingredient WHERE product_id = ?", (p["id"],))]
+        avoid = overlap.recommend_avoid(items, tags)
+        situations = [x for x in (p["situations"] or "").split(",") if x and x not in avoid]
+        conn.execute("UPDATE product SET avoid = ?, situations = ? WHERE id = ?", (",".join(avoid), ",".join(situations), p["id"]))
 
 
 def backfill_ledger(conn: sqlite3.Connection) -> None:

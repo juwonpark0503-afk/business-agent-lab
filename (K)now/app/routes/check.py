@@ -218,7 +218,8 @@ def check(profile_id: int, body: CheckInput):
     return {
         "id": check_id, "verdict": result, "sentence": SENTENCES[result], **detail,
         "use_labels": {"skin_use": SKIN_USES[use["skin_use"]], "season": SEASONS[use["season"]],
-                       "time_of_day": TIMES[use["time_of_day"]], "situations": use["situations"]},
+                       "time_of_day": TIMES[use["time_of_day"]], "situations": use["situations"],
+                       "avoid": use["avoid"], "avoid_reason": use["reasons"]["avoid"]},
         "new": {"name": name, "brand": (body.brand or "").strip() or None, "category": body.category, "container": container,
                 "price": body.price, "main_effect": new_main,
                 "effects": [{"name": e, "weight": w} for e, w in sorted(profile.items(), key=lambda x: -x[1])][:3],
@@ -272,7 +273,7 @@ def decide(check_id: int, body: Decision):
                 category=c["category"], name=c["product_name"], brand=c["brand"], price=c["price"], volume=c["volume"], container=c["container"],
                 raw_ingredients=c["raw_ingredients"],
                 skin_use=use["skin_use"], season=use["season"], time_of_day=use["time_of_day"],
-                situations=use["situations"], claimed_effects=_split(c["claimed_effects"])))
+                situations=use["situations"], avoid=use.get("avoid"), claimed_effects=_split(c["claimed_effects"])))
             conn.execute("UPDATE check_result SET decision = ? WHERE id = ?", (body.decision, check_id))
             conn.execute("INSERT INTO ledger_entry (profile_id, entry_on, kind, product_name, amount, product_id, check_id)"
                          " VALUES (?,?,?,?,?,?,?)",

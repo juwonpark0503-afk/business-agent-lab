@@ -232,3 +232,14 @@ def test_대표_성분은_효능_성분_중_고시_성분_먼저_그다음_앞�
     its = items(1, 22, 1, 22, 1, 22, 1, 22, 1, 22, 21)
     keys = key_ingredients(its, TAGS_RULES)
     assert len(keys) == config.KEY_INGREDIENT_COUNT and 21 not in [k["ingredient_id"] for k in keys]
+
+
+def test_recommend_avoid_when_irritant_above_line():
+    from app.core import overlap
+    """1% 기준선 위에 자극 주의 성분이 있으면 '예민할 때는 피하기'를 추천한다."""
+    tags = {1: {"효능": ["수분"]}, 2: {"효능": ["미백·톤"], "특성": ["자극 주의"]}}
+    above = [{"position": 1, "raw_name": "a", "ingredient_id": 1, "below_1pct": False},
+             {"position": 2, "raw_name": "b", "ingredient_id": 2, "below_1pct": False}]
+    below = [above[0], {**above[1], "below_1pct": True}]
+    assert overlap.recommend_avoid(above, tags) == ["예민할 때"]
+    assert overlap.recommend_avoid(below, tags) == []

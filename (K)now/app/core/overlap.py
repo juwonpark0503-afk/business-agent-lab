@@ -183,6 +183,16 @@ def recommend_time(items: list[dict], pm_anywhere: set[int], pm_above_1pct: set[
     return "both"
 
 
+def irritants_above_line(items: list[dict], tags_of: dict[int, dict]) -> list[dict]:
+    """1% 기준선 위에 있는 자극 주의 성분(전성분 순서대로)."""
+    return [it for it in items if not it["below_1pct"] and has_trait(it, tags_of, "자극 주의")]
+
+
+def recommend_avoid(items: list[dict], tags_of: dict[int, dict]) -> list[str]:
+    """피할 때 추천: 1% 기준선 위에 자극 주의 성분이 있으면 '예민할 때'는 피한다."""
+    return ["예민할 때"] if irritants_above_line(items, tags_of) else []
+
+
 def recommend_situations(items: list[dict], tags_of: dict[int, dict], advertised=()) -> list[str]:
     """상황 추천(여러 개 또는 없음): '예민할 때', '각질 정리할 때', '트러블 날 때'.
 
@@ -192,7 +202,7 @@ def recommend_situations(items: list[dict], tags_of: dict[int, dict], advertised
     top = main_effect(profile)
     if top is None:
         return []
-    irritant = any(not it["below_1pct"] and has_trait(it, tags_of, "자극 주의") for it in items)
+    irritant = bool(irritants_above_line(items, tags_of))
     result = []
     for situation, effects in config.SITUATION_EFFECTS.items():
         strongest = max(profile.get(e, 0.0) for e in effects)
