@@ -108,7 +108,7 @@ def preview(body: Text):
             raise HTTPException(400, "전성분을 읽지 못했어요. 쉼표로 구분된 성분 목록을 붙여넣어 주세요.")
         adv = advertise(clean_name(body.name), body.claimed_effects, items, tags)
         profile = effect_profile(items, tags, adv["effects"])
-        use = recommend_use(conn, items, tags, adv["effects"])
+        use = recommend_use(conn, items, tags, adv["effects"], clean_name(body.name))
     main = product_main_effect(items, tags, profile, adv["effects"])
     return {
         "count": len(items),
@@ -130,7 +130,7 @@ def _ids(conn, names: list[str]) -> set[int]:
     return {r["id"] for r in conn.execute(f"SELECT id FROM ingredient WHERE name_ko IN ({marks})", names)}
 
 
-def recommend_use(conn, items: list[dict], tags: dict, advertised=()) -> dict:
+def recommend_use(conn, items: list[dict], tags: dict, advertised=(), name: str = "") -> dict:
     """쓰는 시기 네 가지 추천과 그 이유. 계산은 app/core/overlap.py, 기준은 app/core/config.py.
     advertised: 내세우는 효능(주력 효능을 정하는 데 쓴다)."""
     skin = overlap.recommend_skin(items, tags, advertised)
@@ -142,7 +142,12 @@ def recommend_use(conn, items: list[dict], tags: dict, advertised=()) -> dict:
         "situations": overlap.recommend_situations(items, tags, advertised),
         "avoid": overlap.recommend_avoid(items, tags),
     }
-    use["reasons"] = use_reasons(items, tags, use, pm_any | pm_acid, am, advertised)
+    # 이름으로 미는 상황(예: '모공결' -> 각질 정리할 때). 피할 때와 겹치면 넣지 않는다
+    by_name = overlap.situation_name_hints(name)
+    for situation in by_name:
+        if situation not in use["situations"] and situation not in use["avoid"]:
+            use["situations"].append(situation)
+    use["reasons"] = use_reasons(items, tags, use, pm_any | pm_acid, am, advertised, by_name)
     return use
 
 
@@ -151,7 +156,8 @@ def _plain(name: str) -> str:
     return re.sub(r"\s*[(\[].*?[)\]]", "", name).strip()
 
 
-def use_reasons(items: list[dict], tags: dict, use: dict, pm_ids: set[int], am_ids: set[int], advertised=()) -> dict:
+def use_reasons(items: list[dict], tags: dict, use: dict, pm_ids: set[int], am_ids: set[int], advertised=(),
+                by_name: dict | None = None) -> dict:
     """쓰는 시기 추천 이유를 성분을 모르는 사람도 알 수 있는 문장으로 만든다(2026-12-10 사용자 요청).
     추천 규칙과 같은 근거(앞쪽 유분 성분, 저녁·아침 성분, 효능 비율)를 그대로 말한다."""
     oils = [_plain(it["raw_name"]) for it in items
@@ -175,7 +181,11 @@ def use_reasons(items: list[dict], tags: dict, use: dict, pm_ids: set[int], am_i
     why = {"예민할 때": "진정·장벽 성분이 많아 피부가 예민할 때도 좋아요.",
            "각질 정리할 때": "각질 성분이 많아 각질을 정리할 때 좋아요.",
            "트러블 날 때": "트러블 성분이 많아 트러블이 났을 때 좋아요."}
-    situations = [why[x] for x in use["situations"]]
+    by_name = by_name or {}
+    def name_reason(situation: str) -> str:
+        words = "·".join(f"'{w}'" for w in by_name[situation])
+        return f"이름에 {josa(words, '이/가')} 있어 {situation} 쓰라고 내세우는 제품이에요."
+    situations = [name_reason(x) if x in by_name else why[x] for x in use["situations"]]
     return {"skin_use": skin, "season": season, "time_of_day": time,
             "situations": " ".join(situations) or "특별히 맞춰 쓸 상황은 없어요.",
             "avoid": avoid_reason(items, tags)}

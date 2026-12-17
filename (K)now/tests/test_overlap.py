@@ -243,3 +243,10 @@ def test_recommend_avoid_when_irritant_above_line():
     below = [above[0], {**above[1], "below_1pct": True}]
     assert overlap.recommend_avoid(above, tags) == ["예민할 때"]
     assert overlap.recommend_avoid(below, tags) == []
+
+
+def test_situation_name_hints():
+    """제품명의 '결'·'모공'은 각질 정리할 때 쓰는 제품의 단서(띄어쓰기 무시)."""
+    from app.core import overlap
+    assert overlap.situation_name_hints("3번 보들보들 모공결세럼") == {"각질 정리할 때": ["모공", "결"]}
+    assert overlap.situation_name_hints("다이브인 세럼") == {}

@@ -193,6 +193,17 @@ def recommend_avoid(items: list[dict], tags_of: dict[int, dict]) -> list[str]:
     return ["예민할 때"] if irritants_above_line(items, tags_of) else []
 
 
+def situation_name_hints(name: str) -> dict[str, list[str]]:
+    """제품명에서 찾은 상황 단서: {"각질 정리할 때": ["모공", "결"]}. 띄어쓰기는 무시한다."""
+    plain = (name or "").replace(" ", "")
+    found = {}
+    for situation, words in config.SITUATION_NAME_HINTS.items():
+        hit = sorted((w for w in words if w in plain), key=plain.index)  # 이름에 나오는 순서
+        if hit:
+            found[situation] = hit
+    return found
+
+
 def recommend_situations(items: list[dict], tags_of: dict[int, dict], advertised=()) -> list[str]:
     """상황 추천(여러 개 또는 없음): '예민할 때', '각질 정리할 때', '트러블 날 때'.
 

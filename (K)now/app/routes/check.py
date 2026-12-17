@@ -110,7 +110,7 @@ def check(profile_id: int, body: CheckInput):
         # 사려는 제품: 쓰는 시기는 전성분으로 추천한 값을 쓴다(사용자 결정 3A)
         # 내세우는 효능: 제품명 단서 + 누른 버튼 중 성분으로 뒷받침되는 것(2026-12-15)
         adv = advertise(name, body.claimed_effects, items, tags)
-        use = recommend_use(conn, items, tags, adv["effects"])
+        use = recommend_use(conn, items, tags, adv["effects"], name)
         profile = overlap.effect_profile(items, tags, adv["effects"])
         new_main = overlap.product_main_effect(items, tags, profile, adv["effects"])
         new = {"items": items, "category": body.category, "skin_use": use["skin_use"], "tags_of": tags,
