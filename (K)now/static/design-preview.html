@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>(K)now 디자인 방향 미리보기</title>
+<link rel="stylesheet" href="/fonts/fonts.css">
+<style>
+  /* 임시 화면: 디자인 방향을 고르면 지운다. 실제 앱(/)을 그대로 띄우고 방향별 CSS·장식을 덧씌운다. */
+  body { margin: 0; padding: 20px; background: #E9EAEC; font-family: "NanumSquare Neo", sans-serif; color: #1E2330; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .lead { margin: 0 0 20px; font-size: 14px; color: #555; }
+  .cols { display: flex; gap: 24px; overflow-x: auto; padding-bottom: 12px; }
+  .col { flex: 0 0 375px; }
+  .col h2 { font-size: 17px; margin: 0 0 2px; }
+  .col p { font-size: 13px; color: #555; margin: 0 0 10px; line-height: 1.5; min-height: 4.5em; }
+  iframe { width: 375px; border: 1px solid #C9CED6; background: #fff; display: block; margin-bottom: 12px; }
+  .shelf { height: 800px; }
+  .check { height: 620px; }
+  .k { font-size: 12px; color: #777; margin: 0 0 4px; }
+</style>
+</head>
+<body>
+<h1>디자인 방향 (픽셀아트 추가)</h1>
+<p class="lead">같은 선반 데이터로 생김새를 크게 바꿨어요. 효능 색은 같아요. 위는 선반, 아래는 확인하기. 병을 눌러 볼 수도 있어요.</p>
+<div class="cols" id="cols"></div>
+
+<script>
+const THEMES = {
+  "0. 지금": { note: "비교용. 지금 화면 그대로예요.", css: "" },
+
+  "D. 픽셀아트": {
+    note: "옛날 게임 화면처럼. 병을 진짜 픽셀로 다시 그리고, 픽셀 글꼴(갈무리, 무료 OFL), 두꺼운 테두리와 딱딱한 그림자, 나무 판자 선반, 대화창 같은 피부 줄.",
+    font: "https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css",
+    css: `
+      :root { --bg:#F3ECD8; --ink:#2A2438; --shelf:#B07A4A; --faded:#CFC6B0; }
+      * { border-radius:0 !important; font-family:"Galmuri11", monospace !important; }
+      body { background:#F3ECD8; }
+      .top { border-bottom:4px solid var(--ink); padding-bottom:8px; }
+      .logo { font-family:"Galmuri14", monospace !important; font-size:24px; color:#2A2438; text-shadow:3px 3px 0 #F2B544; }
+      h2 { font-family:"Galmuri14", monospace !important; font-size:20px; }
+      button { background:var(--ink); border:3px solid var(--ink); box-shadow:3px 3px 0 #8C7F9E; }
+      button:active { transform:translate(3px,3px); box-shadow:none; }
+      button.small { background:#FFF9EA; color:var(--ink); border:3px solid var(--ink); }
+      .seg button.on { background:var(--ink); color:#FFF9EA; }
+      .seg button:last-child { border-left:0; }
+      button.link { box-shadow:none !important; border:0 !important; background:none; }
+      .skin-line { background:#FFF9EA; border:3px solid var(--ink); box-shadow:4px 4px 0 var(--ink); padding:8px 10px; margin:12px 0; font-size:12px; }
+      .skin-line::before { content:"▶ "; }
+      .shelf-label { font-size:13px; margin-top:18px; }
+      .shelf-label::before { content:"■ "; color:#B07A4A; }
+      .shelf-row { gap:2px; }
+      .bottle-btn { width:74px; border:0; box-shadow:none; background:transparent; color:var(--ink); }
+      canvas.px { width:60px; height:90px; image-rendering:pixelated; display:block; }
+      .bottle-brand { font-size:9px; color:#7A6F8A; }
+      .bottle-name { font-size:10px; line-height:1.35; }
+      .shelf-line { height:8px; background:#B07A4A; border-top:4px solid #D9A066; border-bottom:4px solid #6E4526; margin-bottom:22px; }
+      .muted, .state-note { color:#6E6480; }
+      .form label, .form legend { font-size:12px; }
+      .form input:not([type=radio]):not([type=checkbox]):not([type=range]), .form textarea, .form select {
+        border:3px solid var(--ink); background:#FFF9EA; box-shadow:3px 3px 0 #CFC6B0; }
+      .tabs { background:#E6DCC2; border-top:4px solid var(--ink); }
+      .tabs button { background:transparent; border:0; box-shadow:none; color:var(--ink); }
+      .tabs button.active { border-bottom:4px solid var(--ink); }
+      .tabs button.main { background:#F2B544; color:var(--ink); border:3px solid var(--ink); box-shadow:4px 4px 0 var(--ink); }
+      .profile-menu { border:3px solid var(--ink); box-shadow:4px 4px 0 var(--ink); }
+    `,
+    // 병 SVG를 작은 그림(가로 20칸)으로 그렸다가 크게 키워 진짜 픽셀처럼 보이게 한다
+    js(d, w) {
+      const cs = w.getComputedStyle(d.documentElement);
+      const pixelate = (svg) => {
+        if (svg.dataset.px) return;
+        svg.dataset.px = 1;
+        let src = svg.outerHTML.replace(/var\((--[\w-]+)\)/g, (_, v) => cs.getPropertyValue(v).trim())
+          .replace(/stroke="#9AA1AB" stroke-width="1.5"/g, 'stroke="#2A2438" stroke-width="5"');
+        if (!src.includes("xmlns")) src = src.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"');
+        const img = new w.Image();
+        img.onload = () => {
+          const c = d.createElement("canvas"); c.width = 20; c.height = 30; c.className = "px";
+          const g = c.getContext("2d");
+          g.drawImage(img, 0, 0, 20, 30);
+          // 반투명한 가장자리를 없애 칸이 또렷하게
+          const data = g.getImageData(0, 0, 20, 30);
+          for (let i = 3; i < data.data.length; i += 4) data.data[i] = data.data[i] > 90 ? 255 : 0;
+          g.putImageData(data, 0, 0);
+          svg.replaceWith(c);
+        };
+        img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(src);
+      };
+      const run = () => d.querySelectorAll("svg.bottle").forEach(pixelate);
+      run();
+      new w.MutationObserver(run).observe(d.body, { childList: true, subtree: true });
+    },
+  },
+
+  "A. 성분표·라벨": {
+    note: "식품 '영양정보' 표나 화장품 뒷면 라벨처럼. 화면 전체가 검은 테두리 상자 하나, 아주 굵은 가로줄로 칸을 나누고, 칸 제목 옆에 개수를 숫자로.",
+    css: `
+      :root { --bg:#FFFFFF; --ink:#000; --shelf:#000; --faded:#D0D0D0; }
+      * { border-radius:0 !important; }
+      body { padding:10px; }
+      .top { border:2px solid #000; border-bottom:0; margin:0 auto; padding:8px 10px; }
+      .logo { font-size:30px; font-weight:900; letter-spacing:-.03em; }
+      main { border:2px solid #000; border-top:12px solid #000; padding:8px 10px 90px; }
+      h2 { font-size:15px; font-weight:800; margin:4px 0; }
+      .shelf-head { border-bottom:1px solid #000; padding-bottom:6px; }
+      .skin-line { border-bottom:6px solid #000; margin:0; padding:6px 0; font-size:13px; }
+      .shelf-label { display:flex; justify-content:space-between; font-size:15px; font-weight:900; margin:0; padding:6px 0 2px;
+                     border-top:1px solid #000; }
+      .shelf-label .cnt { font-variant-numeric:tabular-nums; font-weight:400; font-size:13px; }
+      .shelf-row { min-height:0; padding:6px 0 4px; }
+      .bottle-btn { width:56px; }
+      .bottle-btn svg { width:40px; height:auto; }
+      .bottle-text { display:none; }
+      .shelf-line { height:0; border-bottom:6px solid #000; margin:0 0 0; }
+      .bottle-list { list-style:none; margin:0; padding:0 0 4px; font-size:12px; }
+      .bottle-list li { display:flex; justify-content:space-between; gap:8px; border-top:1px solid var(--faded); padding:3px 0; }
+      .bottle-list .eff { font-weight:800; white-space:nowrap; }
+      button.small { border:1px solid #000; }
+      .form label, .form legend { font-size:12px; font-weight:900; }
+      .form input:not([type=radio]):not([type=checkbox]):not([type=range]), .form textarea, .form select {
+        border:0; border-bottom:1px solid #000; background:transparent; padding:6px 0; }
+      .form textarea { border:1px solid #000; padding:6px; }
+      #check-form h2 { font-size:22px; font-weight:900; border-bottom:12px solid #000; padding-bottom:4px; }
+      .tabs { background:#000; border:0; }
+      .tabs button, .tabs button.active { color:#fff; border-bottom:0; }
+      .tabs button.active { text-decoration:underline; text-underline-offset:6px; }
+      .tabs button.main { background:#fff; color:#000; }
+    `,
+    // 칸 제목 옆에 개수, 선반 아래에 '제품 — 주력 효능' 표
+    js(d, w) {
+      d.querySelectorAll(".shelf-label").forEach((lab) => {
+        const row = lab.nextElementSibling;
+        const btns = [...row.querySelectorAll(".bottle-btn")];
+        lab.innerHTML = `<span>${lab.textContent}</span><span class="cnt">${btns.length}개</span>`;
+        const list = d.createElement("ul"); list.className = "bottle-list";
+        list.innerHTML = btns.map((b) => {
+          const p = w.eval("shelfProducts").find((x) => String(x.id) === b.dataset.id);
+          return p ? `<li><span>${p.brand ?? ""} ${p.name}</span><span class="eff">${p.main_effect ?? "-"}</span></li>` : "";
+        }).join("");
+        row.nextElementSibling.after(list);
+      });
+    },
+  },
+
+  "B. 진짜 화장대": {
+    note: "벽에 단 나무 선반 위에 병이 서 있는 장면. 병을 크게, 병 그림자, 이름은 병 아래 작은 꼬리표로. 글자는 최소.",
+    css: `
+      :root { --bg:#EDE4D8; --ink:#3A2E26; --shelf:#B48B62; --faded:#DCD1C3; }
+      body { background:#EDE4D8; }
+      .logo { font-size:16px; font-weight:400; letter-spacing:.2em; }
+      h2 { font-size:16px; font-weight:400; letter-spacing:.06em; }
+      .seg button { background:transparent; border-color:#CDBFAE; border-radius:999px; }
+      .seg button:first-child { border-radius:999px 0 0 999px; } .seg button:last-child { border-radius:0 999px 999px 0; }
+      .seg button.on { background:#3A2E26; }
+      .skin-line { font-size:12px; color:#7A6A5C; }
+      .shelf-label { display:inline-block; font-size:11px; letter-spacing:.15em; color:#7A6A5C; margin:26px 0 0;
+                     background:#F7F1E8; padding:2px 8px; border:1px solid #D8CBBB; }
+      .shelf-row { gap:0; padding:0; min-height:140px; align-items:flex-end; flex-wrap:nowrap; justify-content:space-around; }
+      .bottle-btn { width:66px; position:relative; }
+      .bottle-btn svg { transform:scale(1.25); transform-origin:50% 100%; margin-top:26px;
+                        filter:drop-shadow(5px 2px 2px rgba(58,46,38,.25)); }
+      .bottle-brand { display:none; }
+      .bottle-text { min-height:0; position:absolute; top:100%; margin-top:20px; }
+      .bottle-name { font-size:10px; background:#FBF8F3; border:1px solid #D8CBBB; padding:1px 4px; max-width:62px; color:#5B4C40; }
+      .shelf-line { height:10px; border-radius:1px; background:#B48B62; border-bottom:6px solid #8C6741; margin-bottom:90px;
+                    box-shadow:0 12px 14px -8px rgba(58,46,38,.35); }
+      .muted, .state-note { color:#7A6A5C; }
+      button { border-radius:999px; background:#3A2E26; }
+      button.small { border-color:#CDBFAE; background:transparent; border-radius:999px; }
+      .form input:not([type=radio]):not([type=checkbox]):not([type=range]), .form textarea, .form select {
+        background:#F7F1E8; border:1px solid #D8CBBB; border-radius:14px; }
+      #check-form h2 { font-size:20px; letter-spacing:.04em; }
+      .tabs { background:#E3D8CA; border-top:0; }
+      .tabs button.main { border-radius:999px; background:#3A2E26; }
+      .tabs button.active { border-bottom-color:#3A2E26; }
+    `,
+  },
+
+  "C. 잡지": {
+    note: "뷰티 잡지 표지·지면처럼. 맨 위에 잡지 제호, 바탕체 큰 제목, 칸마다 큰 번호, 사이에 한 줄 인용구. (바탕체는 미리보기용 임시 글꼴)",
+    css: `
+      :root { --bg:#F2EEE6; --ink:#111; --shelf:#111; --faded:#DAD5CB; }
+      .top { border-bottom:1px solid #111; padding-bottom:6px; margin-bottom:0; }
+      .logo { font-size:13px; letter-spacing:.3em; font-weight:800; }
+      .mast { text-align:center; margin:14px 0 18px; }
+      .mast .name { font-family:"Batang","바탕",serif; font-size:76px; line-height:.9; letter-spacing:-.05em; font-weight:700; }
+      .mast .issue { display:flex; justify-content:space-between; font-size:10px; letter-spacing:.2em; border-top:3px solid #111;
+                     border-bottom:1px solid #111; padding:4px 0; margin-top:8px; }
+      h2 { font-family:"Batang","바탕",serif; font-size:30px; font-weight:700; letter-spacing:-.04em; margin:0; }
+      .shelf-head { flex-direction:column; align-items:flex-start; gap:8px; }
+      .seg button, .seg button:first-child, .seg button:last-child { border:0; border-radius:0; background:none; padding:2px 0; margin-right:14px;
+        border-bottom:1px solid transparent; font-size:12px; letter-spacing:.12em; color:#888; }
+      .seg button.on { background:none; color:#111; border-bottom-color:#111; }
+      .quote { font-family:"Batang","바탕",serif; font-size:21px; line-height:1.35; text-align:center; margin:18px 8px;
+               padding:14px 0; border-top:1px solid #111; border-bottom:1px solid #111; }
+      .quote small { display:block; font-family:"NanumSquare Neo"; font-size:10px; letter-spacing:.2em; margin-top:6px; }
+      #shelf { counter-reset:s; }
+      .shelf-label { counter-increment:s; font-family:"Batang","바탕",serif; font-size:22px; margin:26px 0 4px; display:flex; align-items:baseline; gap:10px; }
+      .shelf-label::before { content:counter(s, decimal-leading-zero); font-family:"NanumSquare Neo"; font-size:44px; font-weight:900;
+                             color:transparent; -webkit-text-stroke:1.2px #111; letter-spacing:-.04em; }
+      .shelf-line { height:1px; border-radius:0; background:#111; }
+      .bottle-brand { font-size:9px; letter-spacing:.18em; }
+      .bottle-name { font-family:"Batang","바탕",serif; font-size:11.5px; }
+      button { border-radius:0; background:#111; }
+      button.small { border-radius:0; border:1px solid #111; }
+      .skin-line { font-size:12px; letter-spacing:.04em; }
+      #check-form h2 { font-size:34px; }
+      .form label, .form legend { font-size:11px; letter-spacing:.16em; font-weight:800; }
+      .form input:not([type=radio]):not([type=checkbox]):not([type=range]), .form textarea, .form select {
+        border:0; border-bottom:1px solid #111; background:transparent; border-radius:0; font-family:"Batang","바탕",serif; font-size:17px; padding:6px 0; }
+      .form textarea { border:1px solid #111; padding:8px; }
+      .tabs { background:var(--bg); border-top:3px solid #111; }
+      .tabs button { font-size:12px; letter-spacing:.2em; }
+      .tabs button.main { border-radius:0; }
+    `,
+    // 잡지 제호와 한 줄 인용구를 끼워 넣는다
+    js(d) {
+      const mast = d.createElement("div"); mast.className = "mast";
+      mast.innerHTML = `<div class="name">(K)now</div><div class="issue"><span>VOL. 12</span><span>2026 DECEMBER</span><span>화장대 특집</span></div>`;
+      d.querySelector("main").prepend(mast);
+      const q = d.createElement("p"); q.className = "quote";
+      q.innerHTML = `“같은 색 병이 여러 개라면,<br>그게 곧 중복이다.”<small>— 이번 호의 선반</small>`;
+      d.getElementById("shelf").before(q);
+    },
+  },
+};
+
+for (const t of Object.values(THEMES)) if (t.css) t.css += " button.link { border:0 !important; }";
+
+// 실제 앱을 iframe으로 띄우고, 다 그려지면 방향별 CSS와 장식을 덧씌운다
+function frame(cls, t, view) {
+  const f = document.createElement("iframe");
+  f.className = cls;
+  f.src = "/";
+  f.onload = () => setTimeout(() => {
+    const d = f.contentDocument, w = f.contentWindow;
+    if (t.font) { const l = d.createElement("link"); l.rel = "stylesheet"; l.href = t.font; d.head.appendChild(l); }
+    const st = d.createElement("style");
+    st.textContent = t.css;
+    d.head.appendChild(st);
+    if (t.js) t.js(d, w);
+    if (view) d.querySelector(`.tabs [data-view="${view}"]`).click();
+  }, 900);
+  return f;
+}
+const cols = document.getElementById("cols");
+for (const [name, t] of Object.entries(THEMES)) {
+  const col = document.createElement("div");
+  col.className = "col";
+  col.innerHTML = `<h2>${name}</h2><p>${t.note}</p><p class="k">선반</p>`;
+  col.appendChild(frame("shelf", t));
+  const k = document.createElement("p"); k.className = "k"; k.textContent = "확인하기"; col.appendChild(k);
+  col.appendChild(frame("check", t, "check"));
+  cols.appendChild(col);
+}
+</script>
+</body>
+</html>

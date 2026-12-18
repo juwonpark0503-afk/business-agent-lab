@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>(K)now 잡지 느낌 후보</title>
+<link rel="stylesheet" href="/fonts/fonts.css">
+<style>
+  /* 임시 화면: 잡지 방향의 색·구성 후보. 고르면 지운다. 실제 앱(/)에 후보별 CSS와 장식을 덧씌운다. */
+  body { margin: 0; padding: 20px; background: #E9EAEC; font-family: "NanumSquare Neo", sans-serif; color: #1E2330; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .lead { margin: 0 0 20px; font-size: 14px; color: #555; line-height: 1.5; }
+  .cols { display: flex; gap: 24px; overflow-x: auto; padding-bottom: 12px; }
+  .col { flex: 0 0 375px; }
+  .col h2 { font-size: 17px; margin: 0 0 2px; }
+  .col p { font-size: 13px; color: #555; margin: 0 0 10px; line-height: 1.5; min-height: 4.5em; }
+  .chips { display: flex; gap: 4px; margin: 0 0 10px; }
+  .chips span { width: 22px; height: 22px; border: 1px solid #999; }
+  iframe { width: 375px; border: 1px solid #C9CED6; background: #fff; display: block; margin-bottom: 12px; }
+  .shelf { height: 820px; }
+  .check { height: 560px; }
+  .k { font-size: 12px; color: #777; margin: 0 0 4px; }
+</style>
+</head>
+<body>
+<h1>잡지 느낌 — 색 조합 8가지 (구성은 같게)</h1>
+<p class="lead">색만 비교하도록 구성(왼쪽 큰 제호, 칸마다 큰 번호, 맨 위 인용구)은 모두 같게 했어요. 바탕은 채도가 낮은 색, 제호·확인하기 버튼만 강조색(전체의 10% 정도), 글자는 바탕과 7:1 이상, 작은 보조 글자도 4.5:1 이상(웹 접근성 기준)으로 맞췄어요. 제목 글꼴은 마루부리(네이버, 무료 OFL, 2단계 후보에 있던 글꼴)예요. 본문은 나눔스퀘어 네오 그대로.
+병 속 효능 색은 그대로예요. 위는 선반, 아래는 확인하기. 오른쪽으로 넘겨 보세요.</p>
+<div class="cols" id="cols"></div>
+
+<script>
+const SERIF = `"MaruBuri", serif`;
+const SERIF_BOLD = `"MaruBuriBold", "MaruBuri", serif`;
+
+// 모든 후보가 함께 쓰는 잡지 바탕. 후보마다 --m-* 색과 구성(body 클래스)만 다르다.
+const BASE = `
+  :root { --bg:var(--m-bg); --ink:var(--m-ink); --shelf:var(--m-ink); --faded:var(--m-faded); }
+  body { background:var(--m-bg); color:var(--m-ink); }
+  * { border-radius:0 !important; }
+  .top { border-bottom:1px solid var(--m-ink); padding-bottom:6px; margin-bottom:0; }
+  .logo { font-size:12px; letter-spacing:.3em; font-weight:800; }
+  .mast { margin:14px 0 16px; }
+  .mast .name { font-family:${SERIF_BOLD}; font-size:72px; line-height:.92; letter-spacing:-.05em; color:var(--m-accent); }
+  .mast .issue { display:flex; justify-content:space-between; font-size:10px; letter-spacing:.2em; border-top:3px solid var(--m-ink);
+                 border-bottom:1px solid var(--m-ink); padding:4px 0; margin-top:8px; }
+  h2 { font-family:${SERIF_BOLD}; font-size:28px; letter-spacing:-.04em; margin:0; }
+  .shelf-head { flex-direction:column; align-items:flex-start; gap:8px; }
+  .seg button, .seg button:first-child, .seg button:last-child { border:0; background:none; padding:2px 0; margin-right:14px;
+    border-bottom:1px solid transparent; font-size:12px; letter-spacing:.12em; color:var(--m-sub); font-weight:700; }
+  .seg button.on { background:none; color:var(--m-ink); border-bottom-color:var(--m-ink); }
+  .skin-line { font-size:12px; }
+  button.link { color:var(--m-ink); border:0 !important; }
+  .muted, .state-note, .bottle-brand { color:var(--m-sub); }
+  .quote { font-family:${SERIF}; font-size:20px; line-height:1.4; margin:16px 0; padding:12px 0; }
+  .quote small { display:block; font-family:"NanumSquare Neo"; font-size:10px; letter-spacing:.2em; margin-top:6px; color:var(--m-sub); }
+  .shelf-line { height:1px; background:var(--m-ink); }
+  .bottle-btn { color:var(--m-ink); }
+  .bottle-brand { font-size:9px; letter-spacing:.16em; }
+  .bottle-name { font-family:${SERIF}; font-size:11.5px; }
+  button { background:var(--m-ink); color:var(--m-bg); }
+  button.small { background:transparent; color:var(--m-ink); border:1px solid var(--m-ink); }
+  .form label, .form legend { font-size:11px; letter-spacing:.16em; font-weight:800; }
+  .form input:not([type=radio]):not([type=checkbox]):not([type=range]), .form textarea, .form select {
+    border:0; border-bottom:1px solid var(--m-ink); background:transparent; color:var(--m-ink); font-family:${SERIF}; font-size:17px; padding:6px 0; }
+  .form textarea { border:1px solid var(--m-ink); padding:8px; }
+  #check-form h2 { font-size:32px; }
+  .tabs { background:var(--m-bg); border-top:3px solid var(--m-ink); }
+  .tabs button { color:var(--m-ink); background:none; font-size:12px; letter-spacing:.2em; }
+  .tabs button.active { border-bottom-color:var(--m-ink); }
+  .tabs button.main { background:var(--m-accent); color:var(--m-on-accent); }
+  .profile-menu { background:var(--m-bg); border-color:var(--m-ink); }
+
+  /* 구성: 제호 위치 */
+  body.mast-center .mast { text-align:center; }
+  body.mast-left .mast .name { font-size:84px; margin-left:-4px; }
+  /* 구성: 칸 제목 모양 */
+  #shelf { counter-reset:s; }
+  .shelf-label { counter-increment:s; }
+  body.sec-number .shelf-label { font-family:${SERIF}; font-size:22px; margin:26px 0 4px; display:flex; align-items:baseline; gap:10px; }
+  body.sec-number .shelf-label::before { content:counter(s, decimal-leading-zero); font-family:"NanumSquare Neo"; font-size:44px; font-weight:900;
+    color:transparent; -webkit-text-stroke:1.2px var(--m-ink); letter-spacing:-.04em; }
+  body.sec-band .shelf-label { background:var(--m-ink); color:var(--m-bg); font-size:12px; letter-spacing:.3em; padding:5px 8px; margin:26px 0 8px;
+    display:flex; justify-content:space-between; }
+  body.sec-band .shelf-label::after { content:"NO." counter(s, decimal-leading-zero); }
+  body.sec-side #shelf .shelf-label { float:left; writing-mode:vertical-rl; font-family:${SERIF_BOLD}; font-size:22px; letter-spacing:.2em;
+    margin:18px 6px 0 0; padding-right:6px; border-right:1px solid var(--m-ink); height:120px; }
+  body.sec-side .shelf-row { margin-top:18px; }
+  body.sec-side .shelf-line { clear:both; }
+  body.sec-toc .shelf-label { font-family:${SERIF}; font-size:18px; margin:24px 0 4px; display:flex; gap:8px; align-items:baseline; }
+  body.sec-toc .shelf-label::after { content:""; flex:1; border-bottom:1px dotted var(--m-ink); }
+  body.sec-toc .shelf-label .pg { order:3; font-size:12px; font-family:"NanumSquare Neo"; }
+  .toc { font-size:12px; line-height:1.9; margin:8px 0 4px; border-top:1px solid var(--m-ink); border-bottom:1px solid var(--m-ink); padding:6px 0; }
+  .toc b { font-family:${SERIF_BOLD}; font-size:14px; margin-right:6px; }
+  /* 스티커(둥근 딱지) */
+  .sticker { position:absolute; right:14px; top:58px; width:74px; height:74px; border-radius:50% !important; background:var(--m-accent);
+    color:var(--m-on-accent); display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900;
+    transform:rotate(-12deg); font-size:11px; line-height:1.2; text-align:center; }
+  .sticker b { font-size:20px; }
+  main { position:relative; }
+`;
+
+const V = {
+  "P1. 클라우드 댄서 + 에스프레소 + 캐러멜": {
+    note: "2026 팬톤 올해의 색(Cloud Dancer #F0EEE9)과 같은 팬톤 'Take a Break' 묶음의 캐러멜. 따뜻한 흰 종이에 진한 갈색 글자. (글자 대비 13.5:1, 보조 글자 5.0:1)",
+    vars: { bg:"#F0EEE9", ink:"#2B211C", sub:"#736258", faded:"color-mix(in srgb, #2B211C 14%, #F0EEE9)", accent:"#B0623A", "on-accent":"#F0EEE9" },
+    body: "mast-left sec-number", quote: "top",
+  },
+  "P2. 종이 + 남색 + 주홍": {
+    note: "오래된 인쇄물의 고전 조합. 누런 종이, 남색 먹, 주홍 제호(보색: 남색↔주황). (글자 대비 12.7:1, 보조 글자 4.9:1)",
+    vars: { bg:"#F4EFE4", ink:"#1C2A3A", sub:"#5F6873", faded:"color-mix(in srgb, #1C2A3A 14%, #F4EFE4)", accent:"#C23D27", "on-accent":"#F4EFE4" },
+    body: "mast-left sec-number", quote: "top",
+  },
+  "P3. 로즈우드": {
+    note: "뷰티 브랜드에 흔한 분홍빛 흰색 + 장미나무 갈색. 같은 색 계열만 써서 차분함(유사색). (글자 대비 10.3:1, 보조 글자 4.7:1)",
+    vars: { bg:"#F6EDEA", ink:"#4B302F", sub:"#80635C", faded:"color-mix(in srgb, #4B302F 14%, #F6EDEA)", accent:"#A2585E", "on-accent":"#F6EDEA" },
+    body: "mast-left sec-number", quote: "top",
+  },
+  "P4. 세이지 + 플럼": {
+    note: "옅은 세이지 초록 바탕에 자두색 제호. 초록↔자주는 채도를 낮춘 보색이라 튀지 않고 또렷함. (글자 대비 11.1:1, 보조 글자 5.1:1)",
+    vars: { bg:"#E5E8DF", ink:"#23302A", sub:"#57635B", faded:"color-mix(in srgb, #23302A 14%, #E5E8DF)", accent:"#7A3B5C", "on-accent":"#E5E8DF" },
+    body: "mast-left sec-number", quote: "top",
+  },
+  "P5. 피치 콘크리트": {
+    note: "에디토리얼 레퍼런스의 회색빛 살구 바탕 + 남회색 글자 + 테라코타 제호. (글자 대비 9.5:1, 보조 글자 4.8:1)",
+    vars: { bg:"#E9E2DB", ink:"#2F3640", sub:"#5A5F67", faded:"color-mix(in srgb, #2F3640 14%, #E9E2DB)", accent:"#B2552F", "on-accent":"#E9E2DB" },
+    body: "mast-left sec-number", quote: "top",
+  },
+  "P6. 버터 + 코발트": {
+    note: "요즘 뷰티 광고에서 많이 보이는 버터 노랑 + 쨍한 코발트. 젊고 선명함(보색: 노랑↔파랑). (글자 대비 13.8:1, 보조 글자 5.0:1)",
+    vars: { bg:"#F6F0DC", ink:"#13204A", sub:"#5F6684", faded:"color-mix(in srgb, #13204A 14%, #F6F0DC)", accent:"#2B45C2", "on-accent":"#F6F0DC" },
+    body: "mast-left sec-number", quote: "top",
+  },
+  "P7. 숯 + 샴페인 (다크)": {
+    note: "검은빛 갈색 바탕, 크림 글자, 샴페인 금색 제호. 병의 효능 색이 가장 또렷하게 보임. (글자 대비 13.8:1, 보조 글자 5.5:1)",
+    vars: { bg:"#1F1B18", ink:"#EFE6D8", sub:"#9A9086", faded:"#3A332D", accent:"#C9A46A", "on-accent":"#1F1B18" },
+    body: "mast-left sec-number", quote: "top",
+  },
+  "P8. 라벤더 + 가지": {
+    note: "옅은 라벤더 바탕에 가지색. 팬톤 2026 '파우더 파스텔' 묶음 느낌. (글자 대비 12.8:1, 보조 글자 5.0:1)",
+    vars: { bg:"#EEE9F3", ink:"#2E1F3A", sub:"#695E7C", faded:"color-mix(in srgb, #2E1F3A 14%, #EEE9F3)", accent:"#6A3E9C", "on-accent":"#EEE9F3" },
+    body: "mast-left sec-number", quote: "top",
+  },
+};
+
+function decorate(d, v) {
+  const main = d.querySelector("main");
+  const mast = d.createElement("div"); mast.className = "mast";
+  mast.innerHTML = `<div class="name">(K)now</div><div class="issue"><span>VOL. 12</span><span>2026 DECEMBER</span><span>화장대 특집</span></div>`;
+  main.prepend(mast);
+  if (v.sticker) { const s = d.createElement("div"); s.className = "sticker"; s.innerHTML = "<b>12월</b>화장대<br>특집호"; main.prepend(s); }
+  const q = d.createElement("p"); q.className = "quote";
+  q.innerHTML = `“같은 색 병이 여러 개라면,<br>그게 곧 중복이다.”<small>— 이번 호의 선반</small>`;
+  const labels = [...d.querySelectorAll("#shelf .shelf-label")];
+  if (v.quote === "top") d.getElementById("shelf").before(q);
+  if (v.quote === "middle" && labels[1]) labels[1].before(q);
+  if (v.toc) {
+    const toc = d.createElement("div"); toc.className = "toc";
+    toc.innerHTML = labels.map((l, i) => {
+      const n = l.nextElementSibling.querySelectorAll(".bottle-btn").length;
+      return `<div><b>${String(i + 1).padStart(2, "0")}</b>${l.textContent} — ${n}개</div>`;
+    }).join("");
+    d.getElementById("shelf").before(toc);
+    labels.forEach((l, i) => { l.insertAdjacentHTML("beforeend", `<span class="pg">p.${String(i * 2 + 2).padStart(2, "0")}</span>`); });
+  }
+}
+
+function frame(cls, v, view) {
+  const f = document.createElement("iframe");
+  f.className = cls;
+  f.src = "/";
+  f.onload = () => setTimeout(() => {
+    const d = f.contentDocument;
+    const l = d.createElement("link"); l.rel = "stylesheet"; l.href = "https://hangeul.pstatic.net/hangeul_static/css/maru-buri.css";
+    d.head.appendChild(l);
+    const st = d.createElement("style");
+    st.textContent = `:root{${Object.entries(v.vars).map(([k, x]) => `--m-${k}:${x};`).join("")}}` + BASE;
+    d.head.appendChild(st);
+    d.body.className += " " + v.body;
+    decorate(d, v);
+    if (view) d.querySelector(`.tabs [data-view="${view}"]`).click();
+  }, 900);
+  return f;
+}
+const cols = document.getElementById("cols");
+for (const [name, v] of Object.entries(V)) {
+  const col = document.createElement("div");
+  col.className = "col";
+  col.innerHTML = `<h2>${name}</h2><p>${v.note}</p><div class="chips">${["bg", "ink", "accent", "sub"].map((k) => `<span style="background:${v.vars[k]}"></span>`).join("")}</div><p class="k">선반</p>`;
+  col.appendChild(frame("shelf", v));
+  const k = document.createElement("p"); k.className = "k"; k.textContent = "확인하기"; col.appendChild(k);
+  col.appendChild(frame("check", v, "check"));
+  cols.appendChild(col);
+}
+</script>
+</body>
+</html>

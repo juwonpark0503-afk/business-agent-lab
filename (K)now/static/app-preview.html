@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>(K)now 로드 느낌 후보</title>
+<link rel="stylesheet" href="/fonts/fonts.css">
+<style>
+  /* 임시 화면: 로드 느낌 후보(구조까지 바꿈). 고르면 지운다. 실제 앱(/)의 선반을 후보별로 다시 그린다. */
+  body { margin: 0; padding: 20px; background: #E9EAEC; font-family: "NanumSquare Neo", sans-serif; color: #1E2330; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .lead { margin: 0 0 20px; font-size: 14px; color: #555; line-height: 1.5; }
+  .cols { display: flex; gap: 24px; overflow-x: auto; padding-bottom: 12px; }
+  .col { flex: 0 0 375px; }
+  .col h2 { font-size: 17px; margin: 0 0 2px; }
+  .col p { font-size: 13px; color: #555; margin: 0 0 10px; line-height: 1.5; min-height: 4.5em; }
+  iframe { width: 375px; border: 1px solid #C9CED6; background: #fff; display: block; margin-bottom: 12px; }
+  .shelf { height: 1100px; }
+  .k { font-size: 12px; color: #777; margin: 0 0 4px; }
+</style>
+</head>
+<body>
+<h1>로드 느낌 — 구조를 바꾼 후보 3가지</h1>
+<p class="lead">큰 소문자 로고, 제품마다 큼직한 둥근 타일(로드의 제품 사진 자리를 병이 대신함), 맨 위에 모든 병이 같은 색끼리 모여 한 선반에 서 있는 표지 카드.
+병·타일을 누르면 제품 상세가 열려요. 색은 따뜻한 회색과 검정만.</p>
+<div class="cols" id="cols"></div>
+
+<script>
+const BASE = `
+  :root { --bg:#FFFFFF; --ink:#1A1A1A; --shelf:#E0DDD7; --faded:#E0DDD7; }
+  body { background:#fff; color:#1A1A1A; padding:12px 16px; }
+  .logo { font-size:34px; font-weight:700; letter-spacing:-.06em; text-transform:lowercase; }
+  #profile-toggle { border:0; background:#F2F1EE; border-radius:999px; padding:7px 12px; }
+  .shelf-head h2 { display:none; }
+  .shelf-head { justify-content:flex-start; }
+  .seg { background:#F2F1EE; border-radius:999px; padding:3px; }
+  .seg button, .seg button:first-child, .seg button:last-child { border:0; border-radius:999px; background:transparent; color:#7B7873; padding:6px 12px; }
+  .seg button.on { background:#fff; color:#1A1A1A; }
+  .skin-line { font-size:13px; color:#7B7873; margin:10px 2px; }
+  button.link { color:#1A1A1A; border:0 !important; }
+  #shelf { display:none; }
+  .cover { border-radius:26px; background:#ECEAE5; padding:20px 16px 14px; margin:6px 0 22px; position:relative; overflow:hidden; }
+  .cover .t { font-size:28px; font-weight:700; letter-spacing:-.04em; line-height:1.15; }
+  .cover .s { font-size:13px; color:#7B7873; margin:6px 0 10px; }
+  .cover .row { display:flex; align-items:flex-end; gap:0; margin-top:8px; }
+  .cover .row svg { width:26px; height:auto; flex:0 0 auto; margin-right:-2px; }
+  .cover .plank { height:6px; background:#D3CEC6; border-radius:3px; }
+  .cover .pill { display:inline-block; border:1px solid #1A1A1A; border-radius:999px; padding:8px 14px; font-size:13px; font-weight:700; margin-top:14px; }
+  .sec { display:flex; justify-content:space-between; align-items:baseline; margin:18px 2px 10px; }
+  .sec b { font-size:20px; letter-spacing:-.03em; }
+  .sec span { font-size:12px; color:#7B7873; }
+  .tile { all:unset; cursor:pointer; display:flex; flex-direction:column; border-radius:22px; background:#F2F1EE; position:relative; box-sizing:border-box; }
+  .tile .chip { position:absolute; left:10px; top:10px; background:#fff; border-radius:999px; padding:4px 8px; font-size:11px; font-weight:700;
+                display:inline-flex; align-items:center; gap:4px; }
+  .tile .chip i { width:8px; height:8px; border-radius:50%; display:inline-block; }
+  .tile .art { flex:1; display:flex; align-items:center; justify-content:center; }
+  .tile .cap { padding:0 12px 12px; }
+  .tile .b { font-size:10px; color:#7B7873; }
+  .tile .n { font-size:13px; font-weight:700; line-height:1.3; word-break:keep-all; }
+  /* 가로로 넘기는 줄 */
+  .rail { display:flex; gap:10px; overflow-x:auto; margin:0 -16px; padding:0 16px 4px; scrollbar-width:none; }
+  .rail .tile { flex:0 0 150px; height:220px; }
+  .rail .tile svg { width:70px; height:auto; }
+  /* 두 칸 격자 */
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .grid .tile { height:230px; }
+  .grid .tile svg { width:76px; height:auto; }
+  /* 큰 타일 하나 + 작은 것들 */
+  .feat { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .feat .tile { height:170px; }
+  .feat .tile:first-child { grid-column:1 / -1; height:240px; flex-direction:row; }
+  .feat .tile:first-child .art { flex:0 0 50%; }
+  .feat .tile:first-child .cap { align-self:flex-end; padding:16px; }
+  .feat .tile:first-child .n { font-size:17px; }
+  .feat .tile svg { width:58px; height:auto; }
+  .feat .tile:first-child svg { width:90px; }
+  #add-product { margin:16px 0 0 auto; border-radius:999px; }
+  button { border-radius:999px; background:#1A1A1A; }
+  button.small { border-radius:999px; background:#fff; color:#1A1A1A; border:1px solid #1A1A1A; }
+  .tabs { background:#fff; border-top:1px solid #EEECE8; }
+  .tabs button { background:none; color:#7B7873; }
+  .tabs button.active { color:#1A1A1A; border-bottom:0; }
+  .tabs button.main { background:#1A1A1A; color:#fff; border-radius:999px; }
+  .sheet { border-radius:26px 26px 0 0; background:#fff; }
+`;
+
+const LAYOUTS = {
+  "R1. 가로로 넘기는 타일": { note: "단마다 큰 타일이 가로로 줄지어 있고 옆으로 밀어서 봄. 로드 첫 화면의 제품 줄과 같은 구성.", cls: "rail" },
+  "R2. 두 칸 격자": { note: "쇼핑몰처럼 두 칸씩 큰 타일. 한 화면에 병이 크게 많이 보임.", cls: "grid" },
+  "R3. 대표 하나 크게": { note: "단마다 첫 제품(가장 최근)을 크게, 나머지는 두 칸. 잡지 지면처럼 강약이 있음.", cls: "feat" },
+};
+
+function render(d, w, cls) {
+  const ps = w.eval("shelfProducts");
+  const svg = (p) => w.bottleSVG(w.shapeKey(p.category, p.container), w.effectColor(p.main_effect), p.remaining,
+                                 { frosted: p.dormant, dusty: p.asleep });
+  const by = {};
+  ps.forEach((p) => { if (p.main_effect) by[p.main_effect] = (by[p.main_effect] || 0) + 1; });
+  const dup = Object.values(by).filter((n) => n > 1).reduce((s, n) => s + n, 0);
+  const wrap = d.createElement("div");
+  wrap.innerHTML = `<div class="cover"><div class="t">내 선반의 병 ${ps.length}개</div>
+      <div class="s">그중 같은 색이 ${dup}개. 같은 색이 많을수록 용도가 겹쳐요.</div>
+      <div class="row">${[...ps].sort((a, b) => (by[b.main_effect] || 0) - (by[a.main_effect] || 0) || String(a.main_effect).localeCompare(String(b.main_effect))).map(svg).join("")}</div><div class="plank"></div>
+      <span class="pill">겹치는지 확인하기 →</span></div>`;
+  const cats = [...new Set(ps.map((p) => p.category))];
+  for (const c of cats) {
+    const items = ps.filter((p) => p.category === c).sort((a, b) => b.id - a.id);
+    wrap.insertAdjacentHTML("beforeend", `<div class="sec"><b>${c}</b><span>${items.length}개</span></div>`);
+    const box = d.createElement("div"); box.className = cls;
+    box.innerHTML = items.map((p) => `<button class="tile" data-id="${p.id}">
+        <span class="chip"><i style="background:${w.effectColor(p.main_effect)}"></i>${p.main_effect ?? "모름"}</span>
+        <span class="art">${svg(p)}</span>
+        <span class="cap"><span class="b">${p.brand ?? ""}</span><br><span class="n">${p.name}</span></span></button>`).join("");
+    wrap.appendChild(box);
+  }
+  wrap.addEventListener("click", (e) => {
+    const t = e.target.closest(".tile");
+    if (t) w.openSheet(ps.find((p) => String(p.id) === t.dataset.id));
+    if (e.target.closest(".pill")) d.querySelector('.tabs [data-view="check"]').click();
+  });
+  d.getElementById("shelf").after(wrap);
+}
+
+function frame(cls) {
+  const f = document.createElement("iframe");
+  f.className = "shelf";
+  f.src = "/";
+  f.onload = () => setTimeout(() => {
+    const d = f.contentDocument, w = f.contentWindow;
+    const st = d.createElement("style"); st.textContent = BASE; d.head.appendChild(st);
+    render(d, w, cls);
+  }, 900);
+  return f;
+}
+const cols = document.getElementById("cols");
+for (const [name, v] of Object.entries(LAYOUTS)) {
+  const col = document.createElement("div");
+  col.className = "col";
+  col.innerHTML = `<h2>${name}</h2><p>${v.note}</p><p class="k">선반</p>`;
+  col.appendChild(frame(v.cls));
+  cols.appendChild(col);
+}
+</script>
+</body>
+</html>
