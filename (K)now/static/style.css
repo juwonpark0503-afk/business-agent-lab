@@ -282,3 +282,9 @@ button.link { border: 0; padding: 4px 2px; text-decoration: underline; text-unde
 .skin-k { font-size: 14px; }
 .skin-help { margin: 4px 0 0; }
 .skin-actions { justify-content: flex-end; }
+
+/* 제품 찾기(catalog.js) */
+.find { margin-bottom: 4px; }
+.find-list { list-style: none; margin: 4px 0 0; padding: 0; border-top: 1px solid var(--shelf, #C9CED6); }
+.find-list li { border-bottom: 1px solid var(--shelf, #C9CED6); padding: 8px 2px; }
+.find-list button { all: unset; display: block; width: 100%; cursor: pointer; line-height: 1.4; }

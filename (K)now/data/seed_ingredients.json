@@ -392,6 +392,23 @@
     {"ko": "폴리글리세릴-3다이스테아레이트", "en": "Polyglyceryl-3 Distearate", "aka": [], "tags": [], "src": "초안", "role": "유화제(물과 기름을 섞어 준다)"},
     {"ko": "글리세릴스테아레이트에스이", "en": "Glyceryl Stearate SE", "aka": ["글리세릴스테아레이트SE"], "tags": ["보습·장벽", "유분·밀폐"], "src": "초안", "role": "물과 기름을 섞는 유화제. 피부를 부드럽게 한다"},
     {"ko": "글리세릴스테아레이트시트레이트", "en": "Glyceryl Stearate Citrate", "aka": [], "tags": [], "src": "초안", "role": "유화제(물과 기름을 섞어 준다)"},
-    {"ko": "폴리글리세릴-3메틸글루코오스다이스테아레이트", "en": "Polyglyceryl-3 Methylglucose Distearate", "aka": [], "tags": [], "src": "초안", "role": "유화제(물과 기름을 섞어 준다)"}
+    {"ko": "폴리글리세릴-3메틸글루코오스다이스테아레이트", "en": "Polyglyceryl-3 Methylglucose Distearate", "aka": [], "tags": [], "src": "초안", "role": "유화제(물과 기름을 섞어 준다)"},
+    {"ko": "펜타에리스리틸테트라에틸헥사노에이트", "en": "Pentaerythrityl Tetraethylhexanoate", "aka": [], "tags": ["보습·장벽", "유분·밀폐"], "src": "초안", "role": "부드럽게 발리는 합성 오일"},
+    {"ko": "에틸헥실스테아레이트", "en": "Ethylhexyl Stearate", "aka": [], "tags": ["보습·장벽", "유분·밀폐"], "src": "초안", "role": "가볍게 발리는 합성 오일"},
+    {"ko": "베타-시토스테롤", "en": "beta-Sitosterol", "aka": ["베타시토스테롤"], "tags": ["보습·장벽"], "src": "초안", "role": "식물성 스테롤. 피부 장벽 지질을 채운다"},
+    {"ko": "아스코빅애씨드폴리펩타이드", "en": "Ascorbic Acid Polypeptide", "aka": [], "tags": ["항산화"], "src": "초안", "unsure": true, "role": "비타민C를 붙인 펩타이드. 항산화"},
+    {"ko": "아세틸옥타펩타이드-3", "en": "Acetyl Octapeptide-3", "aka": [], "tags": ["주름"], "src": "초안", "role": "표정 주름을 겨냥한 펩타이드"},
+    {"ko": "아세틸테트라펩타이드-2", "en": "Acetyl Tetrapeptide-2", "aka": [], "tags": ["탄력"], "src": "초안", "role": "피부를 탄탄하게 하는 펩타이드"},
+    {"ko": "아세틸테트라펩타이드-3", "en": "Acetyl Tetrapeptide-3", "aka": [], "tags": [], "src": "초안", "unsure": true, "role": "주로 두피·모발용으로 쓰이는 펩타이드"},
+    {"ko": "아세틸테트라펩타이드-5", "en": "Acetyl Tetrapeptide-5", "aka": [], "tags": [], "src": "초안", "unsure": true, "role": "눈가 붓기를 겨냥한 펩타이드"},
+    {"ko": "아세틸테트라펩타이드-9", "en": "Acetyl Tetrapeptide-9", "aka": [], "tags": ["탄력"], "src": "초안", "role": "피부 탄력을 돕는 펩타이드"},
+    {"ko": "카르노신", "en": "Carnosine", "aka": [], "tags": ["항산화"], "src": "초안", "role": "항산화 성분(아미노산 두 개가 붙은 것)"},
+    {"ko": "노나펩타이드-1", "en": "Nonapeptide-1", "aka": [], "tags": ["미백·톤"], "src": "초안", "role": "색소가 생기는 신호를 줄이는 펩타이드"},
+    {"ko": "팔미토일트라이펩타이드-5", "en": "Palmitoyl Tripeptide-5", "aka": [], "tags": ["주름", "탄력"], "src": "초안", "role": "콜라겐을 돕는 펩타이드"},
+    {"ko": "칸디다봄비콜라/글루코오스/메틸레이프씨데이트발효물", "en": "Candida Bombicola/Glucose/Methyl Rapeseedate Ferment", "aka": ["칸디다 봄비콜라/글루코오스/메틸레이프씨데이트발효물"], "tags": ["트러블"], "src": "초안", "unsure": true, "role": "효모 발효로 만든 순한 세정·항균 성분"},
+    {"ko": "메틸메타크릴레이트크로스폴리머", "en": "Methyl Methacrylate Crosspolymer", "aka": [], "tags": [], "src": "초안", "role": "보송한 사용감을 주는 가루"},
+    {"ko": "소듐폴리아크릴로일다이메틸타우레이트", "en": "Sodium Polyacryloyldimethyl Taurate", "aka": [], "tags": [], "src": "초안", "role": "제형을 걸쭉하게 하는 성분"},
+    {"ko": "에스신", "en": "Escin", "aka": [], "tags": ["진정"], "src": "초안", "role": "마로니에(서양칠엽수) 성분. 붉은기·붓기를 가라앉힌다"},
+    {"ko": "C12-16알코올", "en": "C12-16 Alcohols", "aka": [], "tags": [], "src": "초안", "role": "제형을 부드럽게 하는 지방 알코올"}
   ]
 }

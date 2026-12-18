@@ -53,6 +53,11 @@
     <section id="view-add" hidden>
       <h2 id="add-title">제품 올리기</h2>
       <form id="add-form" class="form" novalidate>
+        <div class="find">
+          <label>제품 찾기 <input type="search" id="f-find" placeholder="브랜드나 제품명 (예: 넘버즈인 모공)" autocomplete="off"></label>
+          <ul id="f-find-list" class="find-list" hidden></ul>
+          <p id="f-find-note" class="muted small">전에 누가 올렸거나 확인한 제품이면 전성분까지 채워 드려요.</p>
+        </div>
         <label>카테고리
           <select name="category" id="f-category">
             <option>세럼</option><option>앰플</option><option>에센스</option><option>크림</option>
@@ -140,6 +145,11 @@
     <section id="view-check" hidden>
       <form id="check-form" class="form" novalidate>
         <h2>사기 전에 확인하기</h2>
+        <div class="find">
+          <label>제품 찾기 <input type="search" id="c-find" placeholder="브랜드나 제품명 (예: 넘버즈인 모공)" autocomplete="off"></label>
+          <ul id="c-find-list" class="find-list" hidden></ul>
+          <p id="c-find-note" class="muted small">전에 누가 올렸거나 확인한 제품이면 전성분까지 채워 드려요.</p>
+        </div>
         <label>카테고리
           <select name="category" id="c-category"><option>세럼</option><option>앰플</option><option>에센스</option><option>크림</option></select>
         </label>
@@ -185,5 +195,6 @@
   <script src="/shelf.js"></script>
   <script src="/check.js"></script>
   <script src="/ledger.js"></script>
+  <script src="/catalog.js"></script>
 </body>
 </html>
