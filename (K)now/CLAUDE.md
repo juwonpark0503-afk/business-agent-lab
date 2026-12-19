@@ -223,6 +223,10 @@
   토리든↔아누아 No, 아누아↔넘버즈인5 Now, 에스트라↔닥터지 Now, 수분 앰플↔수분 크림 Know, 겨울 리치↔여름 젤 크림 Know).
   overlap.verdict(main_same, purpose_same, apart, key_shared), key_effect_ingredients(config.KEY_EFFECT_COUNT=3),
   seasons_apart(config.SKIN_USE_ORDER/APART=2), verdict_why → 확인 결과 '판정 이유:' 줄. NO/KNOW_THRESHOLD는 지움.
-  선반 78쌍: Now 68 / No 6(수분 세럼·앰플 3, 미백 3) / Know 4. 다음은 A③ 장부 정리.
+  선반 78쌍: Now 68 / No 6(수분 세럼·앰플 3, 미백 3) / Know 4.
+- A③ 장부 정리(2026-12-19 사용자 결정, 완료): 요약 = 산 금액(지금 선반 제품 산 가격 합, summary.bought) / 잠자는 자산 /
+  아낀 돈(참음 합). '효능별 제품' = 막대(제품 수) + 효능마다 제품 목록, 제품은 주력 효능 한 곳에만(사용자: "3번 세럼을 수분관리
+  하려고 사는 사람은 없어"). 내역의 '선반 총액' 칸 뺌(running_balance 지움). 확인 결과 '산 금액' 줄:
+  "선반의 수분 제품 1개에 2만 원을 썼어요. 이 제품을 사면 2개, 5만 원이 돼요."(같은 효능 제품이 없으면 줄 없음). → A 끝.
 - 알려진 사소한 문제: pytest의 httpx → httpx2 경고(동작 무관)
 - 주의: `pkill -f "python run.py"`를 Bash 도구 안에서 다른 명령과 함께 쓰면 그 셸까지 죽는다(명령 문자열이 일치). 따로 실행할 것.

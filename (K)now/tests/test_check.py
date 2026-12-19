@@ -34,7 +34,7 @@ def test_같은_수분_세럼은_No_크림은_다르게(tmp_path, monkeypatch):
         assert "수분 세럼과 유사도 100%" in r["summary"][1]
         # 살 시점: 개봉 50일에 절반 썼으니 50일 뒤쯤 바닥
         assert r["revisit"]["date"] == (date.today() + timedelta(days=50)).isoformat()
-        assert "2만 원에서 5만 원이 돼요" in r["money"]["text"]
+        assert r["money"]["text"] == "선반의 수분 제품 1개에 2만 원을 썼어요. 이 제품을 사면 2개, 5만 원이 돼요."
         assert r["friends"] == [{"profile": "친구", "product": "친구 수분 앰플", "similarity": 100}]
         # 리치 크림은 용도(크림)와 쓰는 시기가 달라 No가 아니다
         r2 = c.post(f"/api/profiles/{me}/check",

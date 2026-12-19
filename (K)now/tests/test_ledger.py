@@ -1,7 +1,6 @@
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.routes.ledger import running_balance
 
 SERUM = "정제수, 나이아신아마이드, 글리세린, 부틸렌글라이콜, 페녹시에탄올, 향료"
 
@@ -16,12 +15,6 @@ def product(name, price):
     return {"category": "세럼", "name": name, "price": price, "raw_ingredients": SERUM}
 
 
-def test_선반_총액_계산():
-    rows = running_balance([{"kind": "들임", "amount": 30000}, {"kind": "참음", "amount": 20000},
-                            {"kind": "들임", "amount": 10000}, {"kind": "비움", "amount": 30000}])
-    assert [r["balance"] for r in rows] == [30000, 30000, 40000, 10000]
-
-
 def test_들임_비움_잘못올림(tmp_path, monkeypatch):
     with client(tmp_path, monkeypatch) as c:
         pid = c.post("/api/profiles", json={"name": "나"}).json()["id"]
@@ -34,21 +27,22 @@ def test_들임_비움_잘못올림(tmp_path, monkeypatch):
         c.put(f"/api/products/{b}", json={**body, "price": 25000})
         data = c.get(f"/api/profiles/{pid}/ledger").json()
         assert [(e["kind"], e["amount"]) for e in data["entries"]] == [("들임", 0), ("들임", 25000), ("들임", 30000)]
-        assert data["summary"]["tied"] == 55000 and data["summary"]["unpriced"] == 1
-        assert data["entries"][0]["balance"] == 55000
+        assert data["summary"]["bought"] == 55000 and data["summary"]["unpriced"] == 1
+        [g] = data["summary"]["by_effect"]  # 세 제품 모두 같은 주력 효능 한 곳에
+        assert g["count"] == 3 and g["amount"] == 55000 and len(g["products"]) == 3
 
-        # 다 썼어요 → 비움, 선반 총액이 산 가격만큼 준다
+        # 다 썼어요 → 비움, 산 금액에서 빠진다(지금 선반 제품만 센다)
         assert c.post(f"/api/products/{a}/used-up").status_code == 200
         data = c.get(f"/api/profiles/{pid}/ledger").json()
-        assert data["entries"][0]["kind"] == "비움" and data["entries"][0]["balance"] == 25000
-        assert data["summary"]["tied"] == 25000
+        assert data["entries"][0]["kind"] == "비움"
+        assert data["summary"]["bought"] == 25000
 
         # 잘못 올렸어요 → 기록 없이 지우고 들임도 지운다
         c.delete(f"/api/products/{b}")
         data = c.get(f"/api/profiles/{pid}/ledger").json()
         assert "세럼 B" not in [e["product_name"] for e in data["entries"]]
-        assert data["entries"][0]["balance"] == 0
-        assert data["summary"]["by_effect"] == []
+        assert data["summary"]["bought"] == 0
+        assert [g["count"] for g in data["summary"]["by_effect"]] == [1]  # 가격 모르는 세럼 C만 남음
 
 
 def test_가져오기에서_들임을_잇고_없는_들임은_채움(tmp_path, monkeypatch):

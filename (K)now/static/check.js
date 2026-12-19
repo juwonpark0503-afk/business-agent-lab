@@ -58,7 +58,7 @@ function renderResult(d) {
     (u.situations.length ? ` · ${esc(u.situations.join(", "))}` : "") + ` <span class="muted">(전성분으로 추천)</span></li>`);
   if (u.avoid.length) lines.push(`<li><span class="k">피할 때</span> <span class="mark">자극</span> ${esc(u.avoid_reason)}</li>`);
   if (d.revisit) lines.push(`<li><span class="k">살 시점</span> ${esc(d.revisit.text)}</li>`);
-  if (d.money) lines.push(`<li><span class="k">묶인 돈</span> ${esc(d.money.text)}</li>`);
+  if (d.money) lines.push(`<li><span class="k">산 금액</span> ${esc(d.money.text)}</li>`);
   for (const c of d.conc_diffs) lines.push(`<li><span class="k">농도</span> ${esc(c)}</li>`);
   for (const fr of d.friends) lines.push(`<li><span class="k">친구 선반</span> ${esc(fr.profile)}의 선반에 비슷한 제품이 있어요: ${esc(fr.product)} (유사도 ${fr.similarity}%)</li>`);
 

@@ -211,13 +211,16 @@ button.link { border: 0; padding: 4px 2px; text-decoration: underline; text-unde
 .sum-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 0;
            border-bottom: 1px solid var(--faded); }
 .sum-row dt { font-size: 15px; }
-.sum-row dd { margin: 0; font-size: 18px; font-weight: 700; }
+.sum-row dd { margin: 0; font-size: 18px; font-weight: 700; white-space: nowrap; }
 .ledger-h { font-size: 15px; margin: 24px 0 8px; }
 /* 효능별 편중: 가로 막대 하나 */
 .effect-bar { display: flex; height: 14px; border-radius: 3px; overflow: hidden; gap: 1px; background: var(--bg); }
-.effect-legend { list-style: none; padding: 0; margin: 8px 0 0; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
-.effect-legend li { display: flex; align-items: center; gap: 6px; }
-.effect-legend .num { margin-left: auto; color: #6b7280; }
+/* 효능별 제품 목록: 효능 이름·개수·금액 한 줄, 그 아래 제품 이름 */
+.effect-groups { list-style: none; padding: 0; margin: 8px 0 4px; font-size: 14px; }
+.effect-groups li { padding: 8px 0; border-bottom: 1px solid var(--faded); }
+.eg-head { display: flex; align-items: center; gap: 6px; }
+.eg-head .num { margin-left: auto; color: #6b7280; }
+.eg-items { margin: 4px 0 0 18px; font-size: 13px; color: #4b5563; word-break: keep-all; }
 .ledger-soon { list-style: none; padding: 0; margin: 0; font-size: 14px; }
 .ledger-soon li { display: flex; justify-content: space-between; padding: 4px 0; }
 /* 내역 표: 통장처럼 */

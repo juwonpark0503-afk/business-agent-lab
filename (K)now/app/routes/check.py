@@ -172,16 +172,16 @@ def check(profile_id: int, body: CheckInput):
                 revisit = {"date": None,
                            "text": f"{josa(', '.join(unknown), '이/가')} 언제 바닥날지 몰라요. 병을 눌러 개봉일과 남은 양을 넣어 주세요."}
 
-        # 효능별 묶인 돈(명세 기능 8): 제품 가격을 주력 효능에 귀속
+        # 같은 효능 제품에 쓴 돈(명세 기능 8). 2026-12-19 사용자 결정으로 '묶인 돈' 대신 '산 금액'으로 말한다.
+        # 제품 가격은 주력 효능(병 색) 한 곳에만 센다. 선반에 같은 효능 제품이 없으면 문장 없음.
         money = None
-        if new_main:
+        if new_main and same_main:
             priced = [p for p in same_main if p["price"] is not None]
             before = sum(p["price"] for p in priced)
             missing = len(same_main) - len(priced)
+            text = f"선반의 {new_main} 제품 {len(same_main)}개에 {_won(before)}을 썼어요."
             if body.price is not None:
-                text = f"이 제품을 사면 {new_main}에 묶인 돈이 {_won(before)}에서 {josa(_won(before + body.price), '이/가')} 돼요."
-            else:
-                text = f"지금 {new_main}에 묶인 돈은 {_won(before)}이에요. 가격을 넣으면 사고 난 뒤 금액도 알려드려요."
+                text += f" 이 제품을 사면 {len(same_main) + 1}개, {josa(_won(before + body.price), '이/가')} 돼요."
             if missing:
                 text += f" (가격을 모르는 제품 {missing}개는 빼고 셌어요)"
             money = {"effect": new_main, "before": before, "after": before + (body.price or 0), "text": text}
