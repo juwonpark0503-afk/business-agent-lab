@@ -31,7 +31,10 @@ def clean_name(name: str) -> str:
     n = re.sub(r"\[[^\]]*\]", " ", name)                                   # [기획] 같은 대괄호 묶음
     n = re.sub(r"\([^)]*\)", lambda m: " " if re.search(r"기획|증정|세트|\+|\d", m.group()) else m.group(), n)
     n = re.sub(r"\d+(\.\d+)?\s*(ml|g)(\s*[+x×]\s*\d+(\.\d+)?\s*(ml|g)?)*", " ", n, flags=re.I)  # 50ml+50ml
-    n = re.sub(r"(?<!\S)(\d+\+\d+|기획|증정|세트|단독|한정|대용량|리필)(?!\S)", " ", n)
+    n = re.sub(r"(?<!\S)(\d+\+\d+|\d+입|기획|증정|세트|단독|한정|대용량|리필|더블|듀오)(?!\S)", " ", n)
+    # 붙여 쓴 행사 낱말: "더블기획", "한정기획", "단품/기획", "어워즈", "2026", "30+", 홀로 남은 "/"(2026-12-20 올리브영 목록)
+    n = re.sub(r"(?<!\S)\S*(기획|단품)\S*(?!\S)", " ", n)
+    n = re.sub(r"(?<!\S)(어워즈|스페셜|20\d\d|\d+\+|/)(?!\S)", " ", n)
     n = re.sub(r"\s+", " ", n).strip()
     return n or name.strip()
 
