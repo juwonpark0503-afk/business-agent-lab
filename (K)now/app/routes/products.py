@@ -435,7 +435,8 @@ def rest_facts(items: list[dict], tags: dict, active_ids: dict, row, main: str |
     front = [_plain(it["raw_name"]) for it in items
              if it["position"] <= config.FRONT_CLAIMED_POSITION and tags.get(it["ingredient_id"], {}).get("고시")]
     return {"avoid": _split(row["avoid"]), "irritants": irritant_names(items, tags), "actives": actives,
-            "front_claimed": front, "skin_use": row["skin_use"], "main_effect": main}
+            "front_claimed": front, "skin_use": row["skin_use"], "main_effect": main,
+            "category": row["category"], "situations": _split(row["situations"])}
 
 
 def load_owned(conn, profile_id: int) -> list[dict]:

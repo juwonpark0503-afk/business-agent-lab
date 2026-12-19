@@ -137,7 +137,7 @@ function renderSkinLine(choosing) {
   } else if (viewingId) {
     line.hidden = true; // 친구가 피부를 기록하지 않았으면 줄을 숨긴다
   } else {
-    line.innerHTML = `<span class="muted">지금 피부를 기록하면 안 맞는 제품을 흐리게 보여드려요.</span>
+    line.innerHTML = `<span class="muted">지금 피부를 기록하면 오늘 쉬어 가면 좋을 제품에 ✕를 그려 드려요.</span>
       <button class="small link" data-skin-open>기록하기</button>`;
   }
 }
@@ -162,8 +162,12 @@ $("skin-line").addEventListener("click", async (e) => {
   });
   if (!res.ok) { showMsg("피부 기록을 저장하지 못했어요. 다시 눌러 주세요."); return; }
   await loadShelf();
-  const n = shelfProducts.filter((p) => p.dormant).length;
-  showMsg(`지금 피부를 저장했어요.` + (n ? ` 안 맞는 제품 ${n}개를 흐리게 보여드려요.` : ""));
+  const n = shelfProducts.filter((p) => p.dormant).length; // 피부 타입과 안 맞는 제품(흐린 병)
+  const r = shelfProducts.filter((p) => p.rest?.length).length; // 지금 상태엔 쉬어 가는 제품(✕)
+  const parts = [];
+  if (n) parts.push(`피부 타입과 안 맞는 ${n}개는 흐리게`);
+  if (r) parts.push(`오늘 쉬어 가면 좋을 ${r}개는 ✕로`);
+  showMsg(`지금 피부를 저장했어요.` + (parts.length ? ` ${parts.join(", ")} 보여드려요.` : ""));
 });
 
 // ---- 제품 상세(아래에서 올라오는 판) ----

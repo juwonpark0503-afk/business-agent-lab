@@ -268,3 +268,21 @@ def test_rest_reasons_by_condition_and_level():
     assert overlap.rest_reasons(rich, {"따갑고 건조함": "심함"}) == []
     assert overlap.rest_reasons(rich, {"붉고 화끈거림": "심함"})
     assert overlap.rest_reasons(serum, {}) == []
+
+
+def test_rest_reasons_trouble():
+    """트러블: 조금=아주 건조할 때 크림, 보통=+건조할 때 크림, 심함=+예민할 때 피하기. 트러블·진정용은 쉬지 않음."""
+    from app.core import overlap
+    rich = {"skin_use": "very_dry", "category": "크림", "main_effect": "주름"}
+    moist = {"skin_use": "dry", "category": "크림", "main_effect": "보습·장벽"}
+    dry_serum = {"skin_use": "dry", "category": "세럼", "main_effect": "수분"}
+    sensitive = {"avoid": ["예민할 때"], "irritants": ["라벤더오일"], "skin_use": "all", "main_effect": "미백·톤"}
+    calm = {"skin_use": "very_dry", "category": "크림", "main_effect": "진정"}
+    for_trouble = {"skin_use": "dry", "category": "크림", "main_effect": "수분", "situations": ["트러블 날 때"]}
+
+    def rested(facts, level):
+        return bool(overlap.rest_reasons(facts, {"트러블": level}))
+    assert rested(rich, "조금") and not rested(moist, "조금")
+    assert rested(moist, "보통") and not rested(dry_serum, "보통") and not rested(sensitive, "보통")
+    assert rested(sensitive, "심함")
+    assert not rested(calm, "심함") and not rested(for_trouble, "심함")

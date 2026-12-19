@@ -239,7 +239,7 @@ def rest_reasons(facts: dict, conditions: dict[str, str]) -> list[str]:
     """지금 피부 상태 때문에 오늘은 쉬어 가는 게 좋은 이유들(없으면 빈 목록 = 써도 됨).
 
     facts: {"avoid": [...], "irritants": [이름], "actives": [이름], "front_claimed": [이름],
-            "skin_use": "very_dry" 등, "main_effect": "수분" 등}
+            "skin_use": "very_dry" 등, "main_effect": "수분" 등, "category": "크림" 등, "situations": [...]}
     conditions: 피부 기록의 {상태: 정도}. 규칙은 config.CONDITION_RULES.
     제품이 나빠서가 아니라 지금 피부와 안 맞을 수 있다는 뜻이다.
     """
@@ -247,6 +247,8 @@ def rest_reasons(facts: dict, conditions: dict[str, str]) -> list[str]:
     for condition, level in conditions.items():
         checks = config.CONDITION_RULES.get(condition, {}).get(level, ())
         if facts.get("main_effect") in config.CONDITION_KEEP_EFFECTS.get(condition, ()):
+            continue
+        if set(facts.get("situations", [])) & set(config.CONDITION_KEEP_SITUATIONS.get(condition, ())):
             continue
         hits, shown = [], set()  # shown: 이미 적은 성분은 다시 적지 않는다
 
@@ -262,7 +264,9 @@ def rest_reasons(facts: dict, conditions: dict[str, str]) -> list[str]:
         if "front_claimed" in checks and (front := names("front_claimed")):
             hits.append(f"앞쪽의 기능성 성분({', '.join(front)})")
         if "very_dry" in checks and facts.get("skin_use") == "very_dry":
-            hits.append("열을 가둘 수 있는 리치한 크림")
+            hits.append("모공을 막을 수 있는 리치한 크림" if condition == "트러블" else "열을 가둘 수 있는 리치한 크림")
+        if "dry_cream" in checks and facts.get("skin_use") == "dry" and facts.get("category") == "크림":
+            hits.append("유분이 꽤 있는 촉촉한 크림")
         if hits:
             reasons.append(f"지금 피부가 {condition}({level})이라 오늘은 쉬어 가요: {', '.join(hits)}")
     return reasons

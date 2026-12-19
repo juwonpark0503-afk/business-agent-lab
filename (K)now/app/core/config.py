@@ -72,16 +72,20 @@ SKIN_CONDITIONS = ("붉고 화끈거림", "따갑고 건조함", "트러블")
 CONDITION_LEVELS = ("조금", "보통", "심함")
 # 지금 피부 상태와 정도에 따라 '오늘은 쉬어 가는' 제품(선반의 병에 큰 ✕). 2026-12-19 사용자 결정.
 # 검사 이름: avoid = '예민할 때는 피하기' 제품, actives = 레티놀·산(1% 위)·비타민C,
-#            front_claimed = 미백·주름 고시 성분이 앞쪽(FRONT_CLAIMED_POSITION번째 안), very_dry = '아주 건조할 때' 리치 크림.
-# 트러블은 아직 정하지 않음.
+#            front_claimed = 미백·주름 고시 성분이 앞쪽(FRONT_CLAIMED_POSITION번째 안), very_dry = '아주 건조할 때' 리치 크림,
+#            dry_cream = '건조할 때' 크림(카테고리가 크림인 것만).
+# 트러블 행은 2026-12-19 사용자 결정: 유분 많은 크림이 모공을 막을 수 있어서 크림부터, 심하면 자극 성분도.
 CONDITION_RULES = {
     "붉고 화끈거림": {"조금": ("avoid",), "보통": ("avoid", "actives", "front_claimed"),
                    "심함": ("avoid", "actives", "front_claimed", "very_dry")},
     "따갑고 건조함": {"조금": ("avoid",), "보통": ("avoid", "actives"), "심함": ("avoid", "actives", "front_claimed")},
+    "트러블": {"조금": ("very_dry",), "보통": ("very_dry", "dry_cream"), "심함": ("very_dry", "dry_cream", "avoid")},
 }
 FRONT_CLAIMED_POSITION = 5
 # 따갑고 건조할 때 보습·장벽 제품은 정도와 상관없이 쉬지 않는다(건조할 때 꼭 필요)
-CONDITION_KEEP_EFFECTS = {"따갑고 건조함": ("보습·장벽",)}
+# 트러블일 때 트러블·진정·피지·모공 제품, '트러블 날 때' 제품은 쉬지 않는다(오히려 그때 쓰는 제품)
+CONDITION_KEEP_EFFECTS = {"따갑고 건조함": ("보습·장벽",), "트러블": ("트러블", "진정", "피지·모공")}
+CONDITION_KEEP_SITUATIONS = {"트러블": ("트러블 날 때",)}
 # 선반 맨 위에 띄우는 한 줄(2026-12-19 사용자: 리치 크림만 바르면 속건조는 안 잡히고 유분만 번들거림)
 CONDITION_TIPS = {"따갑고 건조함": "속건조엔 수분 제품을 먼저 바르고, 크림은 얇게 덮어 주세요."}
 DORMANT_SKIN_USES = {"건성": ("oily",), "복합성": ("very_dry",), "지성": ("very_dry", "dry")}
