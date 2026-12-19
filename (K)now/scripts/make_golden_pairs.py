@@ -40,7 +40,9 @@ def main(force: bool) -> None:
     init_db()
     with connect() as conn:
         info = analyze_catalog(conn)
-    keys = sorted(k for k, p in info.items() if p["recognition"] >= config.RECOGNITION_MIN and p["main_effect"])
+    # 토너는 정답 쌍을 만든 뒤(2026-12-20)에 카테고리로 들어와서 뺀다(같은 30쌍이 나오도록)
+    keys = sorted(k for k, p in info.items() if p["recognition"] >= config.RECOGNITION_MIN and p["main_effect"]
+                  and p["category"] in ("세럼", "앰플", "에센스", "크림"))
     rng = random.Random(SEED)
     pools: dict[str, list] = {name: [] for name, _ in PLAN}
     for a, b in combinations(keys, 2):

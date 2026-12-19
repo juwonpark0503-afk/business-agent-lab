@@ -29,7 +29,7 @@ def _plain(text: str | None) -> str:
 @lru_cache
 def load_products_txt() -> list[dict]:
     """data/products.txt를 읽는다. 형식: '#출처: 주소 / 날짜' 줄 다음에 '제품명|브랜드|카테고리|가격|전성분'.
-    앱에 있는 카테고리(세럼·앰플·에센스·크림)만 쓴다(토너는 카테고리를 늘리지 않기로 해서 뺀다)."""
+    앱에 있는 카테고리만 쓴다(2026-12-20 토너 추가로 지금은 100개 모두)."""
     if not PRODUCTS_TXT.exists():
         return []
     with connect() as conn:

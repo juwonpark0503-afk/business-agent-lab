@@ -1,7 +1,7 @@
 // 선반 화면과 제품 올리기. app.js의 $, showMsg, currentId를 함께 쓴다.
 // 병 그림은 bottles.js(bottleSVG, shapeKey, effectColor).
 
-const CATEGORY_ORDER = ["세럼", "앰플", "에센스", "크림"];
+const CATEGORY_ORDER = ["토너", "세럼", "앰플", "에센스", "크림"];  // 토너는 바르는 순서대로 맨 앞
 let shelfProducts = [];
 let groupBy = "category"; // 선반의 단: "category"(카테고리별) 또는 "effect"(효능별)
 let currentSkin = null;   // 가장 최근 피부 기록 {recorded_on, skin_type} 또는 null

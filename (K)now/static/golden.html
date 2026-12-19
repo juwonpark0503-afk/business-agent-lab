@@ -49,6 +49,7 @@
     function render() {
       const done = pairs.filter((p) => p.label).length;
       document.getElementById("progress").innerHTML = `<b>${done}</b> / ${pairs.length}쌍 골랐어요` + (done === pairs.length ? " · 다 골랐어요. 고마워요!" : "");
+      // 아직 안 고른 쌍을 위에(처음 불러올 때 순서를 정하고, 고르는 동안에는 자리가 바뀌지 않게)
       document.getElementById("pairs").innerHTML = pairs.map((p, i) => `<section class="pair">
         <p class="q">${i + 1}. 왼쪽 제품이 이미 있어요. 오른쪽 제품을 산다면?</p>
         ${prodHTML(p.a, "가진 것:")}${prodHTML(p.b, "살 것:")}
@@ -69,7 +70,10 @@
       window.scrollTo(0, y);
     });
 
-    fetch("/api/golden").then((r) => r.json()).then((d) => { pairs = d; render(); });
+    fetch("/api/golden").then((r) => r.json()).then((d) => {
+      pairs = [...d.filter((p) => !p.label), ...d.filter((p) => p.label)];
+      render();
+    });
   </script>
 </body>
 </html>

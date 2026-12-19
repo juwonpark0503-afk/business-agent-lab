@@ -1,0 +1,25 @@
+<!DOCTYPE html><html><head><meta charset="UTF-8"><link rel="stylesheet" href="/fonts/fonts.css"><link rel="stylesheet" href="/style.css">
+<style>body{padding:12px;width:560px} .row{display:flex;gap:6px;align-items:flex-end;border-bottom:3px solid var(--shelf);padding-bottom:2px;margin-bottom:6px}
+.c{text-align:center;font-size:12px} h3{font-size:14px;margin:14px 0 4px}</style></head><body>
+<div id="out"></div>
+<script src="/bottles.js"></script>
+<script>
+// 임시 미리보기: 토너 ①(확정)과 에센스 후보
+BOTTLE_SHAPES["토너"] = { body: box(16, 48, 28, 68, 5), top: 50, bottom: 116, parts: [box(23, 39, 14, 9, 2)], inner: "", dust: [18, 42, 37] };
+// 에센스 D: 물방울 병(위가 좁고 아래로 넓어짐) + 뚜껑
+BOTTLE_SHAPES["에센스D"] = { body: "M24 62 L36 62 Q37 74 44 88 Q50 100 48 110 Q47 116 40 116 L20 116 Q13 116 12 110 Q10 100 16 88 Q23 74 24 62 Z", top: 70, bottom: 116,
+  parts: [box(22, 50, 16, 12, 3)], inner: "", dust: [24, 36, 48] };
+// 에센스 E: 사다리꼴 병(아래가 넓음) + 낮은 넓은 뚜껑
+BOTTLE_SHAPES["에센스E"] = { body: "M20 62 L40 62 L47 112 Q47.5 116 44 116 L16 116 Q12.5 116 13 112 Z", top: 65, bottom: 116,
+  parts: [box(18, 52, 24, 10, 3)], inner: "", dust: [21, 39, 50] };
+// 에센스 F: 짧은 원기둥 + 동그란 공 뚜껑
+BOTTLE_SHAPES["에센스F"] = { body: box(15, 72, 30, 44, 6), top: 74, bottom: 116,
+  parts: ["M30 50 A11 11 0 1 1 29.99 50 Z", box(25, 66, 10, 6, 1)], inner: "", dust: [20, 40, 46] };
+const C = effectColor("수분");
+let h = "";
+for (const [k, t] of [["에센스","지금 에센스(돌림 뚜껑 병)"],["에센스D","D 물방울 병"],["에센스E","E 사다리꼴 병"],["에센스F","F 짧은 원기둥 + 공 뚜껑"]]) {
+  h += `<h3>${t}</h3><div class="row">` + [["토너","토너 ①"],["세럼","세럼"],["앰플","앰플"],[k,"<b>에센스</b>"],["크림","크림 단지"]]
+    .map(([b, n]) => `<div class="c">${bottleSVG(b, C, 70)}<br>${n}</div>`).join("") + `</div>`;
+}
+document.getElementById("out").innerHTML = h;
+</script></body></html>
