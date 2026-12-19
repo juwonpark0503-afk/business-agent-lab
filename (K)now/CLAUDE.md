@@ -244,5 +244,11 @@
     (제품명|브랜드|카테고리|가격|전성분, 위 줄 #출처: URL / 받은 날짜)으로 저장. 가격 없음, 세트는 본품만(10개).
     제품 찾기가 이 목록도 검색(catalog.load_products_txt, 토너 25개는 카테고리가 없어 뺌 → 75개).
     인식률(사전에 있는 성분 비율): 평균 78.5%, 70% 미만 27개, 미분류 508종(자주 나오는 것: 피토스테롤, 덱스트린, 돌콩오일…).
+- 1단계(2026-12-20, 완료): 판정 규칙 두 가지를 모두 계산(compare()의 verdicts). config.VERDICT_RULE="similarity"(제안서:
+  같은 역할·계절 멀지 않음·유사도≥NO_THRESHOLD 0.6 → No, ≥KNOW_THRESHOLD 0.3 → Know) / "effect"(12-19 병 색 규칙).
+  사용자: "둘 다 해 보고 결과를 보고 다시 판단". 선반 78쌍에서 두 규칙이 60쌍 다르게 판정(유사도 규칙은 Know 64개).
+  인식률 overlap.recognition, config.RECOGNITION_MIN 0.7 미만이면 확인하기가 '보류'(기록 안 함, 모르는 성분 보여 줌).
+  LLM: 구글 Gemini 무료 키(사용자: 돈 안 씀), (K)now/.env의 GEMINI_API_KEY(gitignore), 모델 gemini-3.5-flash-lite.
+  토너: 2단계(조합 추천)에서 카테고리 추가 + 새 병 모양(사용자: 에센스 병 같이 쓰지 말고 새로).
 - 알려진 사소한 문제: pytest의 httpx → httpx2 경고(동작 무관)
 - 주의: `pkill -f "python run.py"`를 Bash 도구 안에서 다른 명령과 함께 쓰면 그 셸까지 죽는다(명령 문자열이 일치). 따로 실행할 것.

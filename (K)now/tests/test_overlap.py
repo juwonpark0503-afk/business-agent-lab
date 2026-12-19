@@ -145,7 +145,7 @@ def test_상황_추천():
 
 # ---------------- 두 제품 비교 (6단계) ----------------
 from app.core.overlap import (compare, effect_score, ingredient_key, ingredient_score, ingredient_weights,
-                              same_purpose, verdict)
+                              same_purpose, verdict_by_effect, verdict_by_similarity)
 
 
 def product(*ids, category="세럼", skin="all", line_after=None):
@@ -180,13 +180,23 @@ def test_용도_묶음():
     assert not same_purpose("세럼", "크림")
 
 
-def test_판정_규칙():
-    """2026-12-19 사용자 결정: 병 색(주력 효능) → 종류 → 계절 → 대표 성분 순서로 본다. 유사도는 쓰지 않는다."""
-    assert verdict(True, True, False, True) == "No"     # 같은 종류·같은 병 색·대표 성분 겹침
-    assert verdict(False, True, False, True) == "Now"   # 병 색이 다르면 성분이 겹쳐도 Now
-    assert verdict(True, False, False, True) == "Know"  # 앰플 ↔ 크림(바르는 단계가 다름)
-    assert verdict(True, True, True, True) == "Know"    # 겨울 리치 크림 ↔ 여름 젤 크림
-    assert verdict(True, True, False, False) == "Know"  # 같은 미백이어도 대표 성분이 다름
+def test_판정_규칙_제안서():
+    """제안서 규칙: 같은 역할이고 유사도 60% 이상이면 No, 30% 이상이면 Know. 기준값을 바꿔도 통과하게 쓴다."""
+    no, know = config.NO_THRESHOLD, config.KNOW_THRESHOLD
+    assert verdict_by_similarity(no, True, False) == "No"
+    assert verdict_by_similarity(no, False, False) == "Know"   # 세럼 ↔ 크림
+    assert verdict_by_similarity(no, True, True) == "Know"     # 겨울 리치 크림 ↔ 여름 젤 크림
+    assert verdict_by_similarity((no + know) / 2, True, False) == "Know"
+    assert verdict_by_similarity(know / 2, True, False) == "Now"
+
+
+def test_판정_규칙_주력효능():
+    """2026-12-19 규칙: 병 색(주력 효능) → 종류 → 계절 → 대표 성분 순서로 본다. 유사도는 쓰지 않는다."""
+    assert verdict_by_effect(True, True, False, True) == "No"     # 같은 종류·같은 병 색·대표 성분 겹침
+    assert verdict_by_effect(False, True, False, True) == "Now"   # 병 색이 다르면 성분이 겹쳐도 Now
+    assert verdict_by_effect(True, False, False, True) == "Know"  # 앰플 ↔ 크림(바르는 단계가 다름)
+    assert verdict_by_effect(True, True, True, True) == "Know"    # 겨울 리치 크림 ↔ 여름 젤 크림
+    assert verdict_by_effect(True, True, False, False) == "Know"  # 같은 미백이어도 대표 성분이 다름
 
 
 def test_계절이_먼_것():

@@ -106,6 +106,14 @@ def check(profile_id: int, body: CheckInput):
         items = analyze(body.raw_ingredients, lookup, preservatives)
         if not items:
             raise HTTPException(400, "전성분을 읽지 못했어요. 쉼표로 구분된 성분 목록을 붙여넣어 주세요.")
+        # 인식률이 낮으면 판정을 보류하고 전성분을 다시 받는다(제안서 위험 대응: 70% 미만 보류). 기록은 남기지 않는다.
+        rate = overlap.recognition(items)
+        if rate < config.RECOGNITION_MIN:
+            unknown = [it["raw_name"] for it in items if it["ingredient_id"] is None]
+            return {"verdict": "보류", "recognition": round(rate * 100), "unknown": unknown,
+                    "sentence": f"전성분 중 아는 성분이 {round(rate * 100)}%뿐이라 판정을 보류해요 "
+                                f"(기준 {round(config.RECOGNITION_MIN * 100)}%). 성분 이름이 잘려 있거나 다른 글이 섞였는지 "
+                                f"확인하고 다시 붙여 넣어 주세요."}
 
         # 사려는 제품: 쓰는 시기는 전성분으로 추천한 값을 쓴다(사용자 결정 3A)
         # 내세우는 효능: 제품명 단서 + 누른 버튼 중 성분으로 뒷받침되는 것(2026-12-15)
@@ -204,7 +212,7 @@ def check(profile_id: int, body: CheckInput):
                          for p in owned if overlap.same_purpose(p["category"], closest["category"])]
 
         detail = {
-            "summary": summary, "why": why,
+            "summary": summary, "why": why, "recognition": round(rate * 100),
             "scores": ({"ingredient": round(closest_cmp["ingredient_score"] * 100),
                         "effect": round(closest_cmp["effect_score"] * 100)} if closest else None),
             "shared": [s["key"] for s in closest_cmp["shared"]] if closest else [],

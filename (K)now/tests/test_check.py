@@ -108,3 +108,17 @@ def test_고민해_볼게요(tmp_path, monkeypatch):
         c.post(f"/api/checks/{r['id']}/decision", json={"decision": "고민해 볼게요"})
         c.post(f"/api/checks/{r['id']}/stop-thinking")
         assert c.get(f"/api/profiles/{me}/thinking").json() == []
+
+
+def test_인식률이_낮으면_판정_보류(tmp_path, monkeypatch):
+    """제안서: 붙여 넣은 성분 중 사전에 있는 비율이 70% 미만이면 판정을 보류하고 기록하지 않는다."""
+    with client(tmp_path, monkeypatch) as c:
+        me, _ = setup(c)
+        r = c.post(f"/api/profiles/{me}/check", json={"name": "낯선 세럼", "category": "세럼",
+                   "raw_ingredients": "정제수, 글리세린, 가나다추출물, 라마바추출물, 사아자추출물"}).json()
+        assert r["verdict"] == "보류" and r["recognition"] == 40
+        assert r["unknown"] == ["가나다추출물", "라마바추출물", "사아자추출물"]
+        assert c.get(f"/api/profiles/{me}/thinking").json() == []
+        ok = c.post(f"/api/profiles/{me}/check", json={"name": "수분 세럼", "category": "세럼",
+                    "raw_ingredients": HYDRA}).json()
+        assert ok["verdict"] != "보류" and ok["recognition"] >= 70

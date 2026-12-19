@@ -3,3 +3,6 @@ __pycache__/
 *.pyc
 know.db
 .pytest_cache/
+
+# API 키 같은 비밀 값은 GitHub에 올리지 않는다
+.env

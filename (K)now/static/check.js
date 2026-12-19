@@ -21,6 +21,12 @@ checkForm.addEventListener("submit", async (e) => {
   });
   const data = await res.json();
   if (!res.ok) { formError(typeof data.detail === "string" ? data.detail : "입력한 값을 다시 확인해 주세요."); return; }
+  // 인식률이 낮아 판정 보류: 결과 대신 입력 칸에 이유와 모르는 성분을 보여 주고 다시 붙여 넣게 한다
+  if (data.verdict === "보류") {
+    const shown = data.unknown.slice(0, 8).join(", ") + (data.unknown.length > 8 ? ` 외 ${data.unknown.length - 8}개` : "");
+    formError(`${data.sentence} 모르는 성분: ${shown}`);
+    return;
+  }
   showMsg("");
   renderResult(data);
 });
@@ -75,7 +81,7 @@ function renderResult(d) {
         return `<p${similar ? ' class="similar"' : ""}>${esc(s)}</p>`;
       }).join("")}
       ${d.why ? `<p class="why">판정 이유: ${esc(d.why)}</p>` : ""}
-      ${d.scores ? `<p class="muted small">성분 점수 ${d.scores.ingredient}% · 효능 점수 ${d.scores.effect}%</p>` : ""}
+      ${d.scores ? `<p class="muted small">성분 점수 ${d.scores.ingredient}% · 효능 점수 ${d.scores.effect}% · 인식률 ${d.recognition}%</p>` : ""}
     </div>
     ${shelf}
     <ul class="check-lines">${lines.join("")}</ul>

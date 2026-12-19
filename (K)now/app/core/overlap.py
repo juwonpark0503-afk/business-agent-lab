@@ -381,8 +381,23 @@ def seasons_apart(skin_a: str | None, skin_b: str | None) -> bool:
     return abs(order.index(skin_a) - order.index(skin_b)) >= config.SKIN_USE_APART
 
 
-def verdict(main_same: bool, purpose_same: bool, apart: bool, key_shared: bool) -> str:
-    """판정(2026-12-19 사용자 결정, 명세 6번을 고침).
+def recognition(items: list[dict]) -> float:
+    """인식률: 붙여 넣은 성분 중 사전에 있는 성분의 비율(0~1). 낮으면 판정이 부정확해서 보류한다."""
+    return sum(1 for it in items if it["ingredient_id"] is not None) / len(items) if items else 0.0
+
+
+def verdict_by_similarity(similarity: float, purpose_same: bool, apart: bool) -> str:
+    """제안서 규칙. No는 같은 역할(세럼·앰플·에센스끼리, 크림끼리)이고 쓰는 계절이 멀지 않을 때만.
+    - No: 유사도 NO_THRESHOLD 이상 / Know: KNOW_THRESHOLD 이상(또는 No 조건만 못 채움) / Now: 그 외"""
+    if similarity >= config.NO_THRESHOLD and purpose_same and not apart:
+        return "No"
+    if similarity >= config.KNOW_THRESHOLD:
+        return "Know"
+    return "Now"
+
+
+def verdict_by_effect(main_same: bool, purpose_same: bool, apart: bool, key_shared: bool) -> str:
+    """'effect' 규칙(2026-12-19 사용자 결정).
 
     - Now: 주력 효능(병 색)이 다름
     - Know: 병 색은 같지만 종류가 다르거나(앰플 ↔ 크림), 쓰는 계절이 멀거나,
@@ -394,6 +409,20 @@ def verdict(main_same: bool, purpose_same: bool, apart: bool, key_shared: bool) 
     if not purpose_same or apart or not key_shared:
         return "Know"
     return "No"
+
+
+def similarity_why(sim: float, purpose_same: bool, apart: bool) -> str:
+    """제안서 규칙의 판정 이유 한 줄."""
+    pct, no, know = round(sim * 100), round(config.NO_THRESHOLD * 100), round(config.KNOW_THRESHOLD * 100)
+    if sim >= config.NO_THRESHOLD:
+        if not purpose_same:
+            return f"유사도 {pct}%로 높지만 종류가 달라 바르는 단계가 달라요"
+        if apart:
+            return f"유사도 {pct}%로 높지만 쓰는 계절이 달라요"
+        return f"같은 종류이고 유사도 {pct}%로 기준({no}%) 이상이에요"
+    if sim >= config.KNOW_THRESHOLD:
+        return f"유사도 {pct}%로 일부 겹쳐요(기준 {know}~{no}%)"
+    return f"유사도 {pct}%로 겹치는 게 적어요"
 
 
 def verdict_why(main_a, main_b, purpose_same: bool, apart: bool, key_shared: bool) -> str:
@@ -428,12 +457,17 @@ def compare(new: dict, owned: dict) -> dict:
     keys_a = key_effect_ingredients(new["items"], tags, main_a)
     keys_b = key_effect_ingredients(owned["items"], tags, main_b)
     key_shared = bool(set(keys_a) & set(keys_b))
-    result = verdict(main_a is not None and main_a == main_b, same_purpose(new["category"], owned["category"]),
-                     seasons_apart(new["skin_use"], owned["skin_use"]), key_shared)
+    purpose_same = same_purpose(new["category"], owned["category"])
+    apart = seasons_apart(new["skin_use"], owned["skin_use"])
+    # 두 규칙을 모두 계산해 둔다(정답 데이터로 비교). 화면에 쓰는 판정은 config.VERDICT_RULE
+    verdicts = {"similarity": verdict_by_similarity(sim, purpose_same, apart),
+                "effect": verdict_by_effect(main_a is not None and main_a == main_b, purpose_same, apart, key_shared)}
+    result = verdicts[config.VERDICT_RULE]
     # 겹친 성분: 가중치가 큰 순서, 같으면 사려는 제품의 전성분 순서
     shared = sorted(((k, wa[k], wb[k]) for k in wa if k in wb), key=lambda x: -(x[1] + x[2]))
     return {"ingredient_score": ing, "effect_score": eff, "similarity": sim, "verdict": result,
-            "why": verdict_why(main_a, main_b, same_purpose(new["category"], owned["category"]),
-                               seasons_apart(new["skin_use"], owned["skin_use"]), key_shared),
+            "verdicts": verdicts,
+            "why": (similarity_why(sim, purpose_same, apart) if config.VERDICT_RULE == "similarity"
+                    else verdict_why(main_a, main_b, purpose_same, apart, key_shared)),
             "key_shared": [k for k in keys_a if k in keys_b],
             "main_effect": main_b, "shared": [{"key": k, "weight_new": x, "weight_owned": y} for k, x, y in shared]}
