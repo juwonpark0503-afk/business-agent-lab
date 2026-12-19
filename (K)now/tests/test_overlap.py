@@ -2,7 +2,7 @@
 
 기준값은 바뀔 수 있으므로 숫자를 직접 쓰지 않고 config에서 읽어 비교한다.
 """
-from app.core import config
+from app.core import config, overlap
 from app.core.overlap import (advertised_effects, effect_profile, effect_shares, name_hints, key_ingredients, main_effect, product_main_effect, recommend_season, recommend_situations, recommend_skin,
                               recommend_time, weight)
 
@@ -317,3 +317,20 @@ def test_지금_필요한_제품():
     assert t["label"] == "트러블·진정" and t["have"] == []
     # ✕(오늘 쉬어 가요) 제품도 빼고 센다
     assert needs([{**serum, "rest": ["…"]}], {})[0]["have"] == []
+
+
+def test_parts_규칙은_성분과_효능을_따로_본다(monkeypatch):
+    """2026-12-20 2차 규칙: 성분이 많이 겹쳐야 No, 효능이 아주 비슷하거나 이름의 핵심 성분이 같으면 Know."""
+    monkeypatch.setattr(config, "PARTS_NO_INGREDIENT", 0.3)
+    monkeypatch.setattr(config, "PARTS_KNOW_EFFECT", 0.8)
+    assert overlap.verdict_by_parts(0.4, 0.5, True, False, False) == "No"
+    assert overlap.verdict_by_parts(0.4, 0.5, False, False, False) == "Now"   # 종류가 다르면 No가 아니다
+    assert overlap.verdict_by_parts(0.1, 0.9, True, False, False) == "Know"
+    assert overlap.verdict_by_parts(0.1, 0.2, True, False, True) == "Know"    # 이름의 핵심 성분이 같음
+    assert overlap.verdict_by_parts(0.1, 0.2, True, False, False) == "Now"
+
+
+def test_이름의_핵심_성분():
+    table = {"PDRN": ["pdrn", "피디알엔"], "히알루론산": ["히알루론"]}
+    assert overlap.name_heroes("VT 피디알엔 에센스", table) == {"PDRN"}
+    assert overlap.name_heroes("PDRN 히알루론산 세럼", table) == {"PDRN", "히알루론산"}

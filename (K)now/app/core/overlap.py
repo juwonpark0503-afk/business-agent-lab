@@ -415,6 +415,33 @@ def verdict_by_hero(similarity: float, purpose_same: bool, apart: bool, hero_sha
     return "Now"
 
 
+def verdict_by_parts(ing: float, eff: float, purpose_same: bool, apart: bool, hero_shared: bool) -> str:
+    """'parts' 규칙(2026-12-20 2차, 정답 30쌍 전부로 찾음). 유사도(50:50) 하나로 보지 않고 둘을 따로 본다.
+    사용자 답을 보면 효능이 비슷한 건 흔해서(30쌍 대부분 70% 이상) No의 근거가 되지 않고,
+    같은 성분이 실제로 많이 겹칠 때만 No였다. 효능이 아주 비슷하거나 이름의 핵심 성분이 같으면 '차이 알고 살 수도'."""
+    if ing >= config.PARTS_NO_INGREDIENT and purpose_same and not apart:
+        return "No"
+    if eff >= config.PARTS_KNOW_EFFECT or hero_shared:
+        return "Know"
+    return "Now"
+
+
+def parts_why(ing: float, eff: float, purpose_same: bool, apart: bool, hero_shared: bool) -> str:
+    """parts 규칙의 판정 이유 한 줄."""
+    i, e = round(ing * 100), round(eff * 100)
+    if ing >= config.PARTS_NO_INGREDIENT:
+        if not purpose_same:
+            return f"성분이 {i}% 겹치지만 종류가 달라 바르는 단계가 달라요"
+        if apart:
+            return f"성분이 {i}% 겹치지만 쓰는 계절이 달라요"
+        return f"같은 종류이고 성분이 {i}% 겹쳐요(기준 {round(config.PARTS_NO_INGREDIENT * 100)}%)"
+    if hero_shared:
+        return f"이름에 같은 핵심 성분이 있어요. 성분은 {i}%만 겹쳐요"
+    if eff >= config.PARTS_KNOW_EFFECT:
+        return f"하는 일이 {e}% 비슷하지만 성분은 {i}%만 겹쳐요"
+    return f"성분 {i}%, 하는 일 {e}%로 겹치는 게 적어요"
+
+
 def verdict_by_effect(main_same: bool, purpose_same: bool, apart: bool, key_shared: bool) -> str:
     """'effect' 규칙(2026-12-19 사용자 결정).
 
@@ -479,15 +506,19 @@ def compare(new: dict, owned: dict) -> dict:
     purpose_same = same_purpose(new["category"], owned["category"])
     apart = seasons_apart(new["skin_use"], owned["skin_use"])
     # 두 규칙을 모두 계산해 둔다(정답 데이터로 비교). 화면에 쓰는 판정은 config.VERDICT_RULE
+    hero_shared = bool(set(new.get("heroes", ())) & set(owned.get("heroes", ())))
     verdicts = {"similarity": verdict_by_similarity(sim, purpose_same, apart),
                 "effect": verdict_by_effect(main_a is not None and main_a == main_b, purpose_same, apart, key_shared),
-                "hero": verdict_by_hero(sim, purpose_same, apart, bool(set(new.get("heroes", ())) & set(owned.get("heroes", ()))))}
+                "hero": verdict_by_hero(sim, purpose_same, apart, hero_shared),
+                "parts": verdict_by_parts(ing, eff, purpose_same, apart, hero_shared)}
     result = verdicts[config.VERDICT_RULE]
     # 겹친 성분: 가중치가 큰 순서, 같으면 사려는 제품의 전성분 순서
     shared = sorted(((k, wa[k], wb[k]) for k in wa if k in wb), key=lambda x: -(x[1] + x[2]))
     return {"ingredient_score": ing, "effect_score": eff, "similarity": sim, "verdict": result,
             "verdicts": verdicts,
-            "why": (similarity_why(sim, purpose_same, apart) if config.VERDICT_RULE == "similarity"
-                    else verdict_why(main_a, main_b, purpose_same, apart, key_shared)),
+            "why": {"similarity": lambda: similarity_why(sim, purpose_same, apart),
+                    "hero": lambda: similarity_why(sim, purpose_same, apart),
+                    "parts": lambda: parts_why(ing, eff, purpose_same, apart, hero_shared),
+                    "effect": lambda: verdict_why(main_a, main_b, purpose_same, apart, key_shared)}[config.VERDICT_RULE](),
             "key_shared": [k for k in keys_a if k in keys_b],
             "main_effect": main_b, "shared": [{"key": k, "weight_new": x, "weight_owned": y} for k, x, y in shared]}

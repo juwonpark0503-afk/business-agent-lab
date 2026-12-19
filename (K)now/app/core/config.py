@@ -115,7 +115,13 @@ EFFECT_RATIO = 0.5
 #   "similarity" = 제안서 규칙: 같은 역할(용도)이고 유사도 NO_THRESHOLD 이상이면 No, KNOW_THRESHOLD 이상이면 Know, 나머지 Now
 #   "effect"     = 2026-12-19 규칙: 주력 효능(병 색) → 종류 → 계절 → 대표 성분 순서로 본다(아래 설명)
 #   "hero"       = 제안서 규칙 + 이름의 핵심 성분이 같으면 Know(2026-12-20, 정답 조정용 20쌍에서 찾음)
-VERDICT_RULE = "similarity"   # 정답 데이터로 비교한 뒤 정한다
+#   "parts"      = 성분 점수와 효능 점수를 따로 본다(2026-12-20 2차, 정답 30쌍 전부로 찾음, 아래 PARTS_*)
+#                  같은 역할·계절 안 멂·성분 점수 PARTS_NO_INGREDIENT 이상 → No
+#                  효능 점수 PARTS_KNOW_EFFECT 이상 또는 이름의 핵심 성분이 같음 → Know / 그 외 Now
+# 1차 시험(검증용 10쌍, hero 규칙): 4/10 미달(data/eval_criterion1_round1.txt). 2차는 새 10쌍으로(scripts/eval_criterion1.py --round2)
+VERDICT_RULE = "parts"
+PARTS_NO_INGREDIENT = 0.28    # 30쌍에서 22개를 맞힌 구간(0.26~0.29)의 값
+PARTS_KNOW_EFFECT = 0.75      # 30쌍에서 22개를 맞힌 구간(0.75~0.76)의 값
 NO_THRESHOLD = 0.6            # 제안서 출발값. 정답 20쌍으로 조정
 KNOW_THRESHOLD = 0.3
 HERO_KNOW_THRESHOLD = 0.54    # hero 규칙의 Know 기준(조정용 20쌍으로 찾은 값, scripts/eval_criterion1.py)

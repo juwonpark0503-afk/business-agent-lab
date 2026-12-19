@@ -1,6 +1,7 @@
 """합격 기준 1: 판정 정확도. "직접 적은 정답 30쌍 중 20쌍으로 기준값을 맞추고, 남은 10쌍에서 80% 이상 일치."
 
-실행: .venv/bin/python scripts/eval_criterion1.py
+실행: .venv/bin/python scripts/eval_criterion1.py            (1차: 결과는 data/eval_criterion1_round1.txt)
+      .venv/bin/python scripts/eval_criterion1.py --round2   (2차: 새 10쌍, 2026-12-20)
 
 순서(검증용 10쌍은 마지막에 한 번만 본다):
 1) 조정용 20쌍(tune)으로 제안서 규칙(유사도)의 기준값 두 개(No, Know)를 찾는다. 가장 많이 맞히는 값,
@@ -95,5 +96,31 @@ def main():
     return {"rule": rule, "tune": {"similarity": hit_sim, "effect": hit_eff, "hero": hit_hero}, "test": rate}
 
 
+def round2():
+    """2차 시험: 30쌍 전부로 고정한 규칙(config.VERDICT_RULE)을 처음 보는 10쌍(split "test2")에 한 번 적용한다.
+    앱이 실제로 쓰는 overlap.compare()의 판정을 그대로 채점한다."""
+    init_db()
+    with connect() as conn:
+        info = analyze_catalog(conn)
+    pairs = load_golden()
+    old = [p for p in pairs if p["split"] in ("tune", "test") and p.get("label")]
+    hit_old = sum(overlap.compare(info[p["a"]], info[p["b"]])["verdict"] == p["label"] for p in old)
+    print(f"규칙: {config.VERDICT_RULE} (No: 성분 점수 {config.PARTS_NO_INGREDIENT:.0%} 이상, "
+          f"Know: 효능 점수 {config.PARTS_KNOW_EFFECT:.0%} 이상 또는 이름의 핵심 성분 같음)")
+    print(f"[규칙을 만든 30쌍] {hit_old}/{len(old)} (참고: 이 쌍으로 만들었으니 시험 아님)")
+    test = [p for p in pairs if p["split"] == "test2"]
+    if not test or any(not p.get("label") for p in test):
+        sys.exit(f"2차 시험 쌍 {len(test)}개 중 정답이 빈 쌍이 있어요. /golden.html에서 먼저 골라 주세요.")
+    print(f"\n[2차 시험 {len(test)}쌍]")
+    hit = 0
+    for p in test:
+        c = overlap.compare(info[p["a"]], info[p["b"]])
+        ok = c["verdict"] == p["label"]
+        hit += ok
+        print(f"  {'O' if ok else 'X'} 정답 {p['label']:4} 앱 {c['verdict']:4} ({c['why']}) {p['a']} ↔ {p['b']}")
+    rate = hit / len(test)
+    print(f"\n일치 {hit}/{len(test)} = {rate:.0%} → {'통과' if rate >= PASS else '미달'} (기준 {PASS:.0%})")
+
+
 if __name__ == "__main__":
-    main()
+    round2() if "--round2" in sys.argv else main()
