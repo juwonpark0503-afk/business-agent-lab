@@ -181,13 +181,19 @@ def test_용도_묶음():
 
 
 def test_판정_규칙():
-    high, mid, low = config.NO_THRESHOLD, (config.NO_THRESHOLD + config.KNOW_THRESHOLD) / 2, config.KNOW_THRESHOLD / 2
-    assert verdict(high, True, True, True) == "No"
-    assert verdict(high, False, True, True) == "Know"   # 용도가 다르면 No가 아님(세럼과 크림)
-    assert verdict(high, True, False, True) == "Know"   # 쓰는 시기가 다르면 No가 아님(겨울 크림과 여름 크림)
-    assert verdict(mid, True, True, False) == "Know"
-    assert verdict(low, True, False, True) == "Know"    # 주력 효능은 같지만 쓰는 시기가 다름
-    assert verdict(low, True, True, False) == "Now"
+    """2026-12-19 사용자 결정: 병 색(주력 효능) → 종류 → 계절 → 대표 성분 순서로 본다. 유사도는 쓰지 않는다."""
+    assert verdict(True, True, False, True) == "No"     # 같은 종류·같은 병 색·대표 성분 겹침
+    assert verdict(False, True, False, True) == "Now"   # 병 색이 다르면 성분이 겹쳐도 Now
+    assert verdict(True, False, False, True) == "Know"  # 앰플 ↔ 크림(바르는 단계가 다름)
+    assert verdict(True, True, True, True) == "Know"    # 겨울 리치 크림 ↔ 여름 젤 크림
+    assert verdict(True, True, False, False) == "Know"  # 같은 미백이어도 대표 성분이 다름
+
+
+def test_계절이_먼_것():
+    from app.core.overlap import seasons_apart
+    assert seasons_apart("very_dry", "all") and seasons_apart("dry", "oily")
+    assert not seasons_apart("dry", "all") and not seasons_apart("all", "all")
+    assert not seasons_apart(None, "all")
 
 
 def test_같은_제품은_No_다른_용도는_Now():

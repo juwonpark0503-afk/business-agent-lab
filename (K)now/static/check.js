@@ -74,6 +74,7 @@ function renderResult(d) {
         const similar = d.closest && i === d.summary.length - 1;
         return `<p${similar ? ' class="similar"' : ""}>${esc(s)}</p>`;
       }).join("")}
+      ${d.why ? `<p class="why">판정 이유: ${esc(d.why)}</p>` : ""}
       ${d.scores ? `<p class="muted small">성분 점수 ${d.scores.ingredient}% · 효능 점수 ${d.scores.effect}%</p>` : ""}
     </div>
     ${shelf}

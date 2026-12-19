@@ -219,5 +219,10 @@
   리치 크림은 피부 타입 휴면 규칙(복합성·지성)에 맡김. 도움말 "속건조엔 수분 제품을 먼저 바르고, 크림은 얇게 덮어 주세요."
   트러블(2026-12-19 확정): 조금=아주 건조할 때 크림 / 보통=+건조할 때 크림(카테고리 크림만) / 심함=+예민할 때 피하기.
   트러블·진정·피지·모공 주력과 '트러블 날 때' 제품은 쉬지 않음(config.CONDITION_KEEP_EFFECTS/SITUATIONS). → A① 완료.
+- A② 판정 규칙(2026-12-19 사용자 결정, 완료): 짝 6개 직접 판단(넘버즈인5↔리덴스: 성분 보고 '안 사지 당연히',
+  토리든↔아누아 No, 아누아↔넘버즈인5 Now, 에스트라↔닥터지 Now, 수분 앰플↔수분 크림 Know, 겨울 리치↔여름 젤 크림 Know).
+  overlap.verdict(main_same, purpose_same, apart, key_shared), key_effect_ingredients(config.KEY_EFFECT_COUNT=3),
+  seasons_apart(config.SKIN_USE_ORDER/APART=2), verdict_why → 확인 결과 '판정 이유:' 줄. NO/KNOW_THRESHOLD는 지움.
+  선반 78쌍: Now 68 / No 6(수분 세럼·앰플 3, 미백 3) / Know 4. 다음은 A③ 장부 정리.
 - 알려진 사소한 문제: pytest의 httpx → httpx2 경고(동작 무관)
 - 주의: `pkill -f "python run.py"`를 Bash 도구 안에서 다른 명령과 함께 쓰면 그 셸까지 죽는다(명령 문자열이 일치). 따로 실행할 것.

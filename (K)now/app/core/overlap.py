@@ -335,19 +335,51 @@ def same_purpose(category_a: str, category_b: str) -> bool:
     return group.get(category_a, category_a) == group.get(category_b, category_b)
 
 
-def verdict(similarity: float, purpose_same: bool, skin_same: bool, main_same: bool) -> str:
-    """판정(명세 6번).
+def key_effect_ingredients(items: list[dict], tags_of: dict, effect: str | None) -> list[str]:
+    """주력 효능을 맡는 대표 성분(앞에서 KEY_EFFECT_COUNT개, 바탕 성분 제외). 성분 열쇠 목록.
+    예: 미백 제품이면 [나이아신아마이드, 트라넥사믹애씨드, ...]. 이것으로 '같은 방식인지'를 본다."""
+    keys = []
+    for it in items:
+        tags = tags_of.get(it["ingredient_id"])
+        if effect and tags and not tags.get("바탕") and effect in tags.get("효능", []):
+            keys.append(ingredient_key(it))
+    return keys[:config.KEY_EFFECT_COUNT]
 
-    - No: 카테고리 용도와 쓰는 시기(피부 상태)가 같고 유사도 NO_THRESHOLD 이상
-    - Know: 유사도 KNOW_THRESHOLD 이상, 또는 주력 효능은 같지만 쓰는 시기가 다름
-            (겨울용 리치 크림과 여름용 젤 크림은 No가 아님)
-    - Now: 그 외
+
+def seasons_apart(skin_a: str | None, skin_b: str | None) -> bool:
+    """쓰는 계절이 다른지: 피부 상태가 SKIN_USE_APART 이상 떨어지면(겨울 리치 크림 ↔ 여름 젤 크림)."""
+    order = config.SKIN_USE_ORDER
+    if skin_a not in order or skin_b not in order:
+        return False
+    return abs(order.index(skin_a) - order.index(skin_b)) >= config.SKIN_USE_APART
+
+
+def verdict(main_same: bool, purpose_same: bool, apart: bool, key_shared: bool) -> str:
+    """판정(2026-12-19 사용자 결정, 명세 6번을 고침).
+
+    - Now: 주력 효능(병 색)이 다름
+    - Know: 병 색은 같지만 종류가 다르거나(앰플 ↔ 크림), 쓰는 계절이 멀거나,
+            대표 성분이 안 겹침(같은 미백이어도 방식이 다름)
+    - No: 같은 종류·같은 병 색에 대표 성분도 겹침
     """
-    if purpose_same and skin_same and similarity >= config.NO_THRESHOLD:
-        return "No"
-    if similarity >= config.KNOW_THRESHOLD or (main_same and not skin_same):
+    if not main_same:
+        return "Now"
+    if not purpose_same or apart or not key_shared:
         return "Know"
-    return "Now"
+    return "No"
+
+
+def verdict_why(main_a, main_b, purpose_same: bool, apart: bool, key_shared: bool) -> str:
+    """판정 이유 한 줄(화면에 보여 준다). verdict()와 같은 순서로 본다."""
+    if main_a is None or main_a != main_b:
+        return "주력 효능이 달라요"
+    if not purpose_same:
+        return f"같은 {main_a} 제품이지만 종류가 달라 바르는 단계가 달라요"
+    if apart:
+        return f"같은 {main_a} 제품이지만 쓰는 계절이 달라요"
+    if not key_shared:
+        return f"같은 {main_a} 제품이지만 대표 성분이 달라요"
+    return f"같은 {main_a} 제품이고 대표 성분도 겹쳐요"
 
 
 VERDICT_ORDER = {"No": 2, "Know": 1, "Now": 0}  # 여러 제품과 비교했을 때 가장 강한 판정을 쓴다
@@ -366,9 +398,15 @@ def compare(new: dict, owned: dict) -> dict:
     ing, eff = ingredient_score(wa, wb), effect_score(pa, pb)
     sim = ing * config.INGREDIENT_RATIO + eff * config.EFFECT_RATIO
     main_a, main_b = product_main_effect(new["items"], tags, pa, adv_a), product_main_effect(owned["items"], tags, pb, adv_b)
-    result = verdict(sim, same_purpose(new["category"], owned["category"]),
-                     new["skin_use"] == owned["skin_use"], main_a is not None and main_a == main_b)
+    keys_a = key_effect_ingredients(new["items"], tags, main_a)
+    keys_b = key_effect_ingredients(owned["items"], tags, main_b)
+    key_shared = bool(set(keys_a) & set(keys_b))
+    result = verdict(main_a is not None and main_a == main_b, same_purpose(new["category"], owned["category"]),
+                     seasons_apart(new["skin_use"], owned["skin_use"]), key_shared)
     # 겹친 성분: 가중치가 큰 순서, 같으면 사려는 제품의 전성분 순서
     shared = sorted(((k, wa[k], wb[k]) for k in wa if k in wb), key=lambda x: -(x[1] + x[2]))
     return {"ingredient_score": ing, "effect_score": eff, "similarity": sim, "verdict": result,
+            "why": verdict_why(main_a, main_b, same_purpose(new["category"], owned["category"]),
+                               seasons_apart(new["skin_use"], owned["skin_use"]), key_shared),
+            "key_shared": [k for k in keys_a if k in keys_b],
             "main_effect": main_b, "shared": [{"key": k, "weight_new": x, "weight_owned": y} for k, x, y in shared]}

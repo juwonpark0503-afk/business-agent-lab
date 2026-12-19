@@ -137,6 +137,13 @@ def check(profile_id: int, body: CheckInput):
         if closest:
             label = f"{closest['brand']} {closest['name']}" if closest["brand"] else closest["name"]
             summary.append(f"{josa(label, '와/과')} 유사도 {round(closest_cmp['similarity'] * 100)}%")
+        # 판정 이유 한 줄: 판정은 유사도가 아니라 주력 효능·종류·계절·대표 성분으로 정한다(overlap.verdict)
+        why = None
+        if closest:
+            why = closest_cmp["why"]
+            shared_names = [names.get(int(k[3:]), k) for k in closest_cmp["key_shared"] if k.startswith("id:")]
+            if shared_names and closest_cmp["verdict"] == "No":
+                why += f"({', '.join(shared_names)})"
 
         # 농도 차이: 두 제품 모두 함량을 아는 겹친 성분만(명세: 농도를 아는 경우에만)
         conc_diffs = []
@@ -197,7 +204,7 @@ def check(profile_id: int, body: CheckInput):
                          for p in owned if overlap.same_purpose(p["category"], closest["category"])]
 
         detail = {
-            "summary": summary,
+            "summary": summary, "why": why,
             "scores": ({"ingredient": round(closest_cmp["ingredient_score"] * 100),
                         "effect": round(closest_cmp["effect_score"] * 100)} if closest else None),
             "shared": [s["key"] for s in closest_cmp["shared"]] if closest else [],
