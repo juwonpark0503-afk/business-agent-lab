@@ -235,6 +235,39 @@ def add_months(d: date, months: int) -> date:
             continue
 
 
+def rest_reasons(facts: dict, conditions: dict[str, str]) -> list[str]:
+    """지금 피부 상태 때문에 오늘은 쉬어 가는 게 좋은 이유들(없으면 빈 목록 = 써도 됨).
+
+    facts: {"avoid": [...], "irritants": [이름], "actives": [이름], "front_claimed": [이름],
+            "skin_use": "very_dry" 등, "main_effect": "수분" 등}
+    conditions: 피부 기록의 {상태: 정도}. 규칙은 config.CONDITION_RULES.
+    제품이 나빠서가 아니라 지금 피부와 안 맞을 수 있다는 뜻이다.
+    """
+    reasons = []
+    for condition, level in conditions.items():
+        checks = config.CONDITION_RULES.get(condition, {}).get(level, ())
+        if facts.get("main_effect") in config.CONDITION_KEEP_EFFECTS.get(condition, ()):
+            continue
+        hits, shown = [], set()  # shown: 이미 적은 성분은 다시 적지 않는다
+
+        def names(key):
+            new = [n for n in facts.get(key, []) if n not in shown][:2]
+            shown.update(new)
+            return new
+        if "avoid" in checks and "예민할 때" in facts.get("avoid", []):
+            irritants = names("irritants")
+            hits.append(f"자극이 될 수 있는 성분({', '.join(irritants)})" if irritants else "예민할 때는 피하기로 한 제품")
+        if "actives" in checks and (actives := names("actives")):
+            hits.append(f"레티놀·산·비타민C 성분({', '.join(actives)})")
+        if "front_claimed" in checks and (front := names("front_claimed")):
+            hits.append(f"앞쪽의 기능성 성분({', '.join(front)})")
+        if "very_dry" in checks and facts.get("skin_use") == "very_dry":
+            hits.append("열을 가둘 수 있는 리치한 크림")
+        if hits:
+            reasons.append(f"지금 피부가 {condition}({level})이라 오늘은 쉬어 가요: {', '.join(hits)}")
+    return reasons
+
+
 def is_dormant(skin_use: str | None, skin_type: str | None) -> bool:
     """휴면 중인지(명세 기능 5): 가장 최근 피부 기록과 제품의 '피부 상태'가 안 맞으면 휴면.
     예: 지성 기록인데 '아주 건조할 때' 제품. 피부 기록이 없으면 판단하지 않는다(휴면 아님)."""

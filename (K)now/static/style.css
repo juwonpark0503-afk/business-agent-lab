@@ -294,3 +294,6 @@ button.link { border: 0; padding: 4px 2px; text-decoration: underline; text-unde
               border:1px solid var(--shelf); border-radius:8px; padding:8px 12px; margin:8px 0; }
 .friend-bar button { white-space:nowrap; }
 .menu-title { font-size:12px; color:#6b7280; margin:4px 14px; }
+/* 지금 피부 상태 때문에 쉬어 가는 제품(✕)의 안내 */
+.skin-note { flex-basis:100%; font-size:13px; color:#4b5563; }
+.rest-note { color:var(--ink); }

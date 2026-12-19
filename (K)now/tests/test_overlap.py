@@ -250,3 +250,21 @@ def test_situation_name_hints():
     from app.core import overlap
     assert overlap.situation_name_hints("3번 보들보들 모공결세럼") == {"각질 정리할 때": ["모공", "결"]}
     assert overlap.situation_name_hints("다이브인 세럼") == {}
+
+
+def test_rest_reasons_by_condition_and_level():
+    """지금 피부 상태·정도에 따라 오늘은 쉬어 가는 제품(2026-12-19 사용자 결정)."""
+    from app.core import overlap
+    serum = {"avoid": ["예민할 때"], "irritants": ["코직애씨드"], "actives": [], "front_claimed": [],
+             "skin_use": "oily", "main_effect": "피지·모공"}
+    vitc = {"avoid": [], "irritants": [], "actives": ["아스코빅애씨드"], "front_claimed": ["아스코빅애씨드"],
+            "skin_use": "all", "main_effect": "미백·톤"}
+    rich = {"avoid": [], "irritants": [], "actives": [], "front_claimed": [], "skin_use": "very_dry", "main_effect": "보습·장벽"}
+    # 조금만 따가워도 '예민할 때는 피하기' 제품은 쉰다
+    assert "코직애씨드" in overlap.rest_reasons(serum, {"따갑고 건조함": "조금"})[0]
+    assert overlap.rest_reasons(vitc, {"따갑고 건조함": "조금"}) == []
+    assert overlap.rest_reasons(vitc, {"따갑고 건조함": "보통"})
+    # 따갑고 건조할 때 보습·장벽 크림은 쉬지 않는다. 붉고 화끈거림(심함)이면 리치 크림은 쉰다
+    assert overlap.rest_reasons(rich, {"따갑고 건조함": "심함"}) == []
+    assert overlap.rest_reasons(rich, {"붉고 화끈거림": "심함"})
+    assert overlap.rest_reasons(serum, {}) == []

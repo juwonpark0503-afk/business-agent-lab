@@ -80,8 +80,8 @@ function renderShelf() {
 function bottleButton(p) {
   // 휴면 중이면 흐리게, 잠자는 자산이면 먼지 선
   const svg = bottleSVG(shapeKey(p.category, p.container), effectColor(p.main_effect), p.remaining,
-    { frosted: p.dormant, dusty: p.asleep });
-  const state = [p.dormant ? "휴면 중" : "", p.asleep ? "6개월 넘게 안 씀" : ""].filter(Boolean).join(", ");
+    { frosted: p.dormant, dusty: p.asleep, rest: p.rest?.length > 0 });
+  const state = [p.rest?.length ? "오늘은 쉬어 가요" : "", p.dormant ? "휴면 중" : "", p.asleep ? "6개월 넘게 안 씀" : ""].filter(Boolean).join(", ");
   // 사용 기한이 3개월 이내면 병 아래에 남은 날짜를 적는다
   const soon = p.expiry_soon ? `<span class="soon">${p.days_left < 0 ? "기한 지남" : p.days_left + "일 남음"}</span>` : "";
   return `<button class="bottle-btn" data-id="${p.id}" aria-label="${esc((p.brand ? p.brand + " " : "") + p.name)}, ${esc(p.main_effect ?? "효능 모름")}${state ? ", " + state : ""}">
@@ -129,8 +129,11 @@ function renderSkinLine(choosing) {
   } else if (currentSkin) {
     const [, m, d] = currentSkin.recorded_on.split("-").map(Number);
     const cond = conditionText(currentSkin.conditions);
+    const rested = shelfProducts.filter((p) => p.rest?.length).length;
     line.innerHTML = `<span>${viewingId ? "친구 피부" : "지금 피부"}: <strong>${esc(currentSkin.skin_type)}</strong>${cond ? ` · ${esc(cond)}` : ""} · ${m}월 ${d}일 기록</span>
-      ${viewingId ? "" : '<button class="small link" data-skin-open>바꾸기</button>'}`;
+      ${viewingId ? "" : '<button class="small link" data-skin-open>바꾸기</button>'}
+      ${rested ? `<span class="skin-note">✕ 표시한 ${rested}개는 지금 피부엔 쉬어 가요. 병을 누르면 이유가 나와요.</span>` : ""}
+      ${(currentSkin.tips ?? []).map((t) => `<span class="skin-note">${esc(t)}</span>`).join("")}`;
   } else if (viewingId) {
     line.hidden = true; // 친구가 피부를 기록하지 않았으면 줄을 숨긴다
   } else {
@@ -174,6 +177,7 @@ function openSheet(p) {
     </div>
     ${explainHTML(p)}
     ${keyIngredientsHTML(p.key_ingredients)}
+    ${(p.rest ?? []).map((t) => `<p class="state-note rest-note">✕ ${esc(t)}</p>`).join("")}
     ${p.dormant ? `<p class="state-note">휴면 중: 지금 피부(${esc(currentSkin.skin_type)})에는 맞지 않는 '${esc(p.skin_label)}' 제품이라 쉬는 중이에요.</p>` : ""}
     ${p.asleep ? `<p class="state-note">6개월 넘게 손대지 않았어요(마지막: ${esc(p.last_touched)}). 쓰고 있다면 남은 양을 저장해 주세요.</p>` : ""}
     <dl class="facts">

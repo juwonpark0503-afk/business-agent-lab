@@ -45,8 +45,10 @@ class SkinRecord(BaseModel):
 
 
 def _skin_out(r) -> dict:
-    return {"recorded_on": r["recorded_on"], "skin_type": r["skin_type"],
-            "conditions": json.loads(r["conditions"]) if r["conditions"] else {}}
+    conditions = json.loads(r["conditions"]) if r["conditions"] else {}
+    return {"recorded_on": r["recorded_on"], "skin_type": r["skin_type"], "conditions": conditions,
+            # 상태에 맞는 한 줄 도움말(선반 맨 위). 예: 따갑고 건조함 -> 속건조엔 수분 먼저
+            "tips": [config.CONDITION_TIPS[c] for c in conditions if c in config.CONDITION_TIPS]}
 
 
 @router.get("/{profile_id}/skin")

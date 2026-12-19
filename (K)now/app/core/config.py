@@ -70,6 +70,20 @@ SKIN_TYPES = ("건성", "복합성", "지성")  # 피부 타입(기름 정도) �
 # 선반이 상태와 정도에 따라 어떻게 반응할지는 아직 정하지 않았다(기록만 함).
 SKIN_CONDITIONS = ("붉고 화끈거림", "따갑고 건조함", "트러블")
 CONDITION_LEVELS = ("조금", "보통", "심함")
+# 지금 피부 상태와 정도에 따라 '오늘은 쉬어 가는' 제품(선반의 병에 큰 ✕). 2026-12-19 사용자 결정.
+# 검사 이름: avoid = '예민할 때는 피하기' 제품, actives = 레티놀·산(1% 위)·비타민C,
+#            front_claimed = 미백·주름 고시 성분이 앞쪽(FRONT_CLAIMED_POSITION번째 안), very_dry = '아주 건조할 때' 리치 크림.
+# 트러블은 아직 정하지 않음.
+CONDITION_RULES = {
+    "붉고 화끈거림": {"조금": ("avoid",), "보통": ("avoid", "actives", "front_claimed"),
+                   "심함": ("avoid", "actives", "front_claimed", "very_dry")},
+    "따갑고 건조함": {"조금": ("avoid",), "보통": ("avoid", "actives"), "심함": ("avoid", "actives", "front_claimed")},
+}
+FRONT_CLAIMED_POSITION = 5
+# 따갑고 건조할 때 보습·장벽 제품은 정도와 상관없이 쉬지 않는다(건조할 때 꼭 필요)
+CONDITION_KEEP_EFFECTS = {"따갑고 건조함": ("보습·장벽",)}
+# 선반 맨 위에 띄우는 한 줄(2026-12-19 사용자: 리치 크림만 바르면 속건조는 안 잡히고 유분만 번들거림)
+CONDITION_TIPS = {"따갑고 건조함": "속건조엔 수분 제품을 먼저 바르고, 크림은 얇게 덮어 주세요."}
 DORMANT_SKIN_USES = {"건성": ("oily",), "복합성": ("very_dry",), "지성": ("very_dry", "dry")}
 # 잠자는 자산: 마지막으로 손댄 날(남은 양을 바꾼 날 > 개봉일 > 선반에 올린 날)부터 이 개월 수가 지나면. 휴면 제품은 제외.
 ASLEEP_MONTHS = 6

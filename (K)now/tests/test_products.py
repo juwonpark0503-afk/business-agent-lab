@@ -124,6 +124,13 @@ def test_피부_기록과_휴면_잠자는_자산(tmp_path, monkeypatch):
         assert list(r["conditions"].items()) == [("붉고 화끈거림", "심함"), ("트러블", "조금")]
         assert c.post(f"/api/profiles/{pid}/skin", json={"skin_type": "지성", "conditions": {"트러블": "아주"}}).status_code == 400
         assert c.get(f"/api/profiles/{pid}/skin").json()["conditions"] == {"붉고 화끈거림": "심함", "트러블": "조금"}
+        # 붉고 화끈거림(심함)이면 '아주 건조할 때' 리치 크림은 오늘은 쉬어 간다(병에 ✕)
+        rest = {p["name"]: p["rest"] for p in c.get(f"/api/profiles/{pid}/products").json()}
+        assert "리치한 크림" in rest["리치 크림"][0] and "리치한 크림" not in rest["아무 크림"][0]
+        assert "나이아신아마이드" in rest["아무 크림"][0]  # 앞쪽(2번째)의 기능성 성분
+        c.post(f"/api/profiles/{pid}/skin", json={"skin_type": "지성", "conditions": {"따갑고 건조함": "조금"}})
+        assert c.get(f"/api/profiles/{pid}/skin").json()["tips"] == ["속건조엔 수분 제품을 먼저 바르고, 크림은 얇게 덮어 주세요."]
+        c.post(f"/api/profiles/{pid}/skin", json={"skin_type": "지성", "conditions": {"트러블": "조금", "붉고 화끈거림": "심함"}})
         with sqlite3.connect(db.DB_PATH) as conn:
             assert conn.execute("SELECT COUNT(*) FROM skin_record").fetchone()[0] == 1
             # 7개월 전에 올리고 손대지 않은 제품으로 만든다

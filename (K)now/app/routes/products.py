@@ -1,5 +1,6 @@
 """제품 API: 전성분 미리 읽기, 선반에 올리기, 정보 고치기, 선반 보기, 남은 양 조절,
 다 썼어요(장부에 비움), 잘못 올렸어요(지우기)."""
+import json
 import re
 from datetime import date, timedelta
 
@@ -419,13 +420,33 @@ def key_ingredient_lines(items: list[dict], tags: dict, roles: dict[int, str]) -
             for k in key_ingredients(items, tags)]
 
 
+def _active_ids(conn) -> dict[str, set[int]]:
+    """레티놀(조금만 있어도), 산·비타민C(1% 기준선 위일 때만)의 사전 id.
+    비타민C는 성분표 끝에 아주 조금(예: 1 ppb) 넣는 경우가 많아 1% 위일 때만 센다."""
+    return {"anywhere": _ids(conn, config.PM_ANYWHERE),
+            "above": _ids(conn, config.PM_ABOVE_1PCT) | _ids(conn, config.AM_INGREDIENTS)}
+
+
+def rest_facts(items: list[dict], tags: dict, active_ids: dict, row, main: str | None) -> dict:
+    """overlap.rest_reasons에 넘길 제품의 사실들."""
+    actives = [_plain(it["raw_name"]) for it in items
+               if it["ingredient_id"] in active_ids["anywhere"]
+               or (it["ingredient_id"] in active_ids["above"] and not it["below_1pct"])]
+    front = [_plain(it["raw_name"]) for it in items
+             if it["position"] <= config.FRONT_CLAIMED_POSITION and tags.get(it["ingredient_id"], {}).get("고시")]
+    return {"avoid": _split(row["avoid"]), "irritants": irritant_names(items, tags), "actives": actives,
+            "front_claimed": front, "skin_use": row["skin_use"], "main_effect": main}
+
+
 def load_owned(conn, profile_id: int) -> list[dict]:
     """프로필의 보유 제품을 비교·표시에 필요한 내용과 함께 읽는다(선반과 확인하기가 함께 쓴다)."""
     today = date.today()
     skin = latest_skin(conn, profile_id)
     skin_type = skin["skin_type"] if skin else None
+    conditions = json.loads(skin["conditions"]) if skin and skin["conditions"] else {}
     tags = load_tags(conn)
     roles = load_roles(conn)
+    active_ids = _active_ids(conn)
     rows = conn.execute(
         "SELECT p.*, c.name AS category FROM product p JOIN category c ON c.id = p.category_id"
         " WHERE p.profile_id = ? ORDER BY c.id, p.id", (profile_id,)).fetchall()
@@ -464,6 +485,8 @@ def load_owned(conn, profile_id: int) -> list[dict]:
             "asleep": overlap.is_asleep(touched, today, dormant),           # 6개월 이상 안 씀(먼지 선)
             "last_touched": touched.isoformat() if touched else None,
             "key_ingredients": key_ingredient_lines(items, tags, roles),
+            # 지금 피부 상태 때문에 오늘은 쉬어 가는 이유(선반의 병에 큰 ✕). 비어 있으면 써도 됨
+            "rest": overlap.rest_reasons(rest_facts(items, tags, active_ids, r, main), conditions),
             "items": items, "advertised_effects": adv["effects"],  # 비교(확인하기)에 쓴다
         })
     return result
