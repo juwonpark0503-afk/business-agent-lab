@@ -13,7 +13,7 @@ from app.routes.products import load_owned
 router = APIRouter(prefix="/api")
 
 def summarize(products: list[dict], entries: list[dict]) -> dict:
-    """장부 맨 위 요약: 산 금액, 잠자는 자산, 아낀 돈, 효능별 제품, 사용 기한 임박."""
+    """장부 맨 위 요약: 산 금액, 잠자는 제품, 아낀 돈, 효능별 제품, 사용 기한 임박."""
     priced = [p for p in products if p["price"] is not None]
     asleep = [p for p in products if p["asleep"]]
     # 효능별 제품(기능 8): 제품은 주력 효능(병 색) 한 곳에만 넣는다(사용자: "3번 세럼을 수분관리 하려고 사는 사람은 없어").

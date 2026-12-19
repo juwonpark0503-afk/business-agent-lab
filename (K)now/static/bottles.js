@@ -60,7 +60,7 @@ let bottleSeq = 0; // clipPath id가 겹치지 않게 붙이는 번호
 /**
  * 병 하나의 SVG 문자열을 만든다.
  * category: "세럼" 등 또는 shapeKey()가 돌려준 값("크림:튜브"), color: 액체 색(CSS 값. 보통 effectColor(효능)), fill: 남은 양 0~100
- * opts.outline: 윤곽선만(확인하기의 사려는 제품), opts.frosted: 휴면 중(흐리게), opts.dusty: 잠자는 자산(먼지 선)
+ * opts.outline: 윤곽선만(확인하기의 사려는 제품), opts.frosted: 지금 피부와 안 맞음(흐리게), opts.dusty: 잠자는 제품(먼지 선)
  */
 function bottleSVG(category, color, fill = 70, opts = {}) {
   const s = BOTTLE_SHAPES[category] || BOTTLE_SHAPES["세럼"];

@@ -13,7 +13,7 @@ async function loadLedger() {
   $("ledger").innerHTML = summaryHTML(summary) + effectBarHTML(summary) + expiringHTML(summary) + entriesHTML(entries);
 }
 
-// 맨 위 요약 세 줄: 산 금액, 잠자는 자산, 아낀 돈 (2026-12-19 사용자 결정으로 '묶인 돈'·'참은 돈'에서 바꿈)
+// 맨 위 요약 세 줄: 산 금액, 잠자는 제품, 아낀 돈 (2026-12-19 사용자 결정으로 '묶인 돈'·'잠자는 자산'·'참은 돈'에서 바꿈)
 function summaryHTML(s) {
   const line = (label, amount, note) => `
     <div class="sum-row"><dt>${label}${note ? `<span class="muted small"> ${note}</span>` : ""}</dt>
@@ -21,7 +21,7 @@ function summaryHTML(s) {
   const boughtNote = "지금 선반 제품" + (s.unpriced ? ` · 가격 모르는 ${s.unpriced}개 빼고` : "");
   return `<dl class="ledger-sum">
     ${line("산 금액", s.bought, boughtNote)}
-    ${line("잠자는 자산", s.asleep_amount, `${s.asleep_count}개 · 6개월 넘게 안 씀`)}
+    ${line("잠자는 제품", s.asleep_amount, `${s.asleep_count}개 · 6개월 넘게 안 씀`)}
     ${line("아낀 돈", s.saved, `${s.saved_count}번 안 사기로 함`)}
   </dl>`;
 }
