@@ -11,7 +11,7 @@ from app.core import config
 from app.core.dictionary import analyze, find
 from app.core import overlap
 from app.core.overlap import add_months, effect_profile, key_ingredients, product_main_effect
-from app.db import connect, latest_skin, load_lookup, load_name_hints, load_roles, load_tags
+from app.db import connect, latest_skin, load_hero_keywords, load_lookup, load_name_hints, load_roles, load_tags
 
 router = APIRouter(prefix="/api")
 
@@ -492,6 +492,7 @@ def load_owned(conn, profile_id: int) -> list[dict]:
             # 지금 피부 상태 때문에 오늘은 쉬어 가는 이유(선반의 병에 큰 ✕). 비어 있으면 써도 됨
             "rest": overlap.rest_reasons(rest_facts(items, tags, active_ids, r, main), conditions),
             "items": items, "advertised_effects": adv["effects"],  # 비교(확인하기)에 쓴다
+            "heroes": overlap.name_heroes(r["name"], load_hero_keywords()),
         })
     return result
 
@@ -502,7 +503,7 @@ def list_products(profile_id: int):
     with connect() as conn:
         products = load_owned(conn, profile_id)
     for p in products:
-        del p["items"], p["advertised_effects"]  # 선반에는 필요 없다
+        del p["items"], p["advertised_effects"], p["heroes"]  # 선반에는 필요 없다
     return products
 
 

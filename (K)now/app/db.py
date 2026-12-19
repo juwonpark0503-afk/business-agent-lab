@@ -13,6 +13,7 @@ DB_PATH = ROOT / "know.db"
 SEED_TAGS = ROOT / "data" / "seed_tags.json"
 SEED_INGREDIENTS = ROOT / "data" / "seed_ingredients.json"
 NAME_HINTS = ROOT / "data" / "name_hints.json"
+HERO_KEYWORDS = NAME_HINTS.parent / "hero_keywords.json"  # 제품명의 핵심 성분 낱말(판정 규칙 hero)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS profile (
@@ -291,6 +292,11 @@ def load_tags(conn: sqlite3.Connection) -> dict[int, dict[str, list[str]]]:
 def load_name_hints() -> dict[str, list[str]]:
     """효능 -> 제품명 단서 단어 목록(data/name_hints.json). 예: {"주름": ["퍼밍", "링클", ...]}"""
     return json.loads(NAME_HINTS.read_text(encoding="utf-8"))["hints"]
+
+
+def load_hero_keywords() -> dict[str, list[str]]:
+    """핵심 성분 -> 제품명에 적히는 낱말(data/hero_keywords.json). 예: {"PDRN": ["pdrn", "피디알엔"]}"""
+    return json.loads(HERO_KEYWORDS.read_text(encoding="utf-8"))
 
 
 def latest_skin(conn: sqlite3.Connection, profile_id: int):

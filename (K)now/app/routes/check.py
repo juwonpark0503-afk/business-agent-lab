@@ -11,7 +11,7 @@ from pydantic import BaseModel
 from app.core import config, overlap
 from app.core.dictionary import analyze
 from app.core.parser import labeled_percent
-from app.db import connect, load_lookup, load_roles, load_tags
+from app.db import connect, load_hero_keywords, load_lookup, load_roles, load_tags
 from app.routes.products import (CONTAINERS, EFFECTS, SEASONS, SKIN_USES, TIMES, NewProduct, _save, _split, advertise,
                                  clean_name, clean_volume, explain, josa, key_ingredient_lines, load_owned, recommend_use)
 
@@ -37,7 +37,8 @@ class CheckInput(BaseModel):
 
 def _owned_for_compare(p: dict) -> dict:
     """load_owned()의 보유 제품을 overlap.compare()에 넘길 모양으로."""
-    return {"items": p["items"], "category": p["category"], "skin_use": p["skin_use"], "advertised": p["advertised_effects"]}
+    return {"items": p["items"], "category": p["category"], "skin_use": p["skin_use"], "advertised": p["advertised_effects"],
+            "heroes": p["heroes"]}
 
 
 def _month_phrase(d: date) -> str:
@@ -122,7 +123,7 @@ def evaluate(conn, profile_id: int, body: CheckInput) -> dict:
     profile = overlap.effect_profile(items, tags, adv["effects"])
     new_main = overlap.product_main_effect(items, tags, profile, adv["effects"])
     new = {"items": items, "category": body.category, "skin_use": use["skin_use"], "tags_of": tags,
-           "advertised": adv["effects"]}
+           "advertised": adv["effects"], "heroes": overlap.name_heroes(name, load_hero_keywords())}
 
     # 내 선반의 제품 하나하나와 비교
     owned = load_owned(conn, profile_id)

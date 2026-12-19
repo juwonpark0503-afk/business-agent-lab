@@ -396,6 +396,25 @@ def verdict_by_similarity(similarity: float, purpose_same: bool, apart: bool) ->
     return "Now"
 
 
+def name_heroes(name: str, table: dict[str, list[str]]) -> set[str]:
+    """제품명에 적힌 핵심 성분들(띄어쓰기·대소문자 무시). 예: "PDRN 핑크 펩타이드 앰플" -> {"PDRN", "펩타이드"}"""
+    n = (name or "").lower().replace(" ", "")
+    return {hero for hero, words in table.items() if any(w in n for w in words)}
+
+
+def verdict_by_hero(similarity: float, purpose_same: bool, apart: bool, hero_shared: bool) -> str:
+    """'hero' 규칙(2026-12-20, 정답 조정용 20쌍에서 찾음): 제안서 규칙에 '이름의 핵심 성분'을 더했다.
+    사용자는 이름에 같은 핵심 성분(PDRN, 히알루론산 등)이 있으면 "겹치지만 차이를 알고 살 수도"라고 답했다.
+    - No: 같은 역할·계절 멀지 않음·유사도 NO_THRESHOLD 이상 (제안서와 같음)
+    - Know: 이름의 핵심 성분이 같거나, 유사도 HERO_KNOW_THRESHOLD 이상
+    - Now: 그 외"""
+    if similarity >= config.NO_THRESHOLD and purpose_same and not apart:
+        return "No"
+    if hero_shared or similarity >= config.HERO_KNOW_THRESHOLD:
+        return "Know"
+    return "Now"
+
+
 def verdict_by_effect(main_same: bool, purpose_same: bool, apart: bool, key_shared: bool) -> str:
     """'effect' 규칙(2026-12-19 사용자 결정).
 
@@ -461,7 +480,8 @@ def compare(new: dict, owned: dict) -> dict:
     apart = seasons_apart(new["skin_use"], owned["skin_use"])
     # 두 규칙을 모두 계산해 둔다(정답 데이터로 비교). 화면에 쓰는 판정은 config.VERDICT_RULE
     verdicts = {"similarity": verdict_by_similarity(sim, purpose_same, apart),
-                "effect": verdict_by_effect(main_a is not None and main_a == main_b, purpose_same, apart, key_shared)}
+                "effect": verdict_by_effect(main_a is not None and main_a == main_b, purpose_same, apart, key_shared),
+                "hero": verdict_by_hero(sim, purpose_same, apart, bool(set(new.get("heroes", ())) & set(owned.get("heroes", ()))))}
     result = verdicts[config.VERDICT_RULE]
     # 겹친 성분: 가중치가 큰 순서, 같으면 사려는 제품의 전성분 순서
     shared = sorted(((k, wa[k], wb[k]) for k in wa if k in wb), key=lambda x: -(x[1] + x[2]))

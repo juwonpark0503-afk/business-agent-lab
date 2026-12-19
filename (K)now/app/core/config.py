@@ -114,9 +114,11 @@ EFFECT_RATIO = 0.5
 # 제출한 제안서의 합격 기준 1: 정답 30쌍 중 20쌍으로 규칙·기준값을 고르고, 남은 10쌍에서 80% 이상 맞혀야 한다.
 #   "similarity" = 제안서 규칙: 같은 역할(용도)이고 유사도 NO_THRESHOLD 이상이면 No, KNOW_THRESHOLD 이상이면 Know, 나머지 Now
 #   "effect"     = 2026-12-19 규칙: 주력 효능(병 색) → 종류 → 계절 → 대표 성분 순서로 본다(아래 설명)
+#   "hero"       = 제안서 규칙 + 이름의 핵심 성분이 같으면 Know(2026-12-20, 정답 조정용 20쌍에서 찾음)
 VERDICT_RULE = "similarity"   # 정답 데이터로 비교한 뒤 정한다
 NO_THRESHOLD = 0.6            # 제안서 출발값. 정답 20쌍으로 조정
 KNOW_THRESHOLD = 0.3
+HERO_KNOW_THRESHOLD = 0.54    # hero 규칙의 Know 기준(조정용 20쌍으로 찾은 값, scripts/eval_criterion1.py)
 # 인식률(붙여 넣은 성분 중 사전에 있는 비율)이 이보다 낮으면 판정을 보류하고 전성분을 다시 받는다(제안서 위험 대응)
 RECOGNITION_MIN = 0.7
 # "effect" 규칙(2026-12-19 사용자 결정: 선반 제품 짝 6개를 직접 판단해 본 결과로 정함). 유사도는 참고로만 쓴다.

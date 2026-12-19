@@ -13,7 +13,7 @@ from pydantic import BaseModel
 
 from app.core import overlap
 from app.core.dictionary import analyze
-from app.db import connect, load_lookup, load_roles, load_tags
+from app.db import connect, load_hero_keywords, load_lookup, load_roles, load_tags
 from app.routes.catalog import load_products_txt
 from app.routes.products import advertise, key_ingredient_lines, recommend_use
 
@@ -32,6 +32,7 @@ def analyze_catalog(conn) -> dict[str, dict]:
     """제품 전성분 목록의 제품마다 비교(overlap.compare)와 화면에 필요한 내용을 계산한다. 열쇠는 catalog_key."""
     lookup, preservatives = load_lookup(conn)
     tags, roles = load_tags(conn), load_roles(conn)
+    heroes = load_hero_keywords()
     out = {}
     for p in load_products_txt():
         items = analyze(p["raw_ingredients"], lookup, preservatives)
@@ -42,7 +43,7 @@ def analyze_catalog(conn) -> dict[str, dict]:
         use = recommend_use(conn, items, tags, adv["effects"], p["name"])
         out[catalog_key(p)] = {
             "brand": p["brand"], "name": p["name"], "category": p["category"], "source": p.get("source"),
-            "raw_ingredients": p["raw_ingredients"],
+            "raw_ingredients": p["raw_ingredients"], "heroes": overlap.name_heroes(p["name"], heroes),
             "items": items, "tags_of": tags, "skin_use": use["skin_use"], "advertised": adv["effects"],
             "main_effect": overlap.product_main_effect(items, tags, profile, adv["effects"]),
             "recognition": overlap.recognition(items),
