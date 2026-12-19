@@ -300,3 +300,9 @@ button.link { border: 0; padding: 4px 2px; text-decoration: underline; text-unde
 /* 지금 피부 상태 때문에 쉬어 가는 제품(✕)의 안내 */
 .skin-note { flex-basis:100%; font-size:13px; color:#4b5563; }
 .rest-note { color:var(--ink); }
+
+/* 지금 필요한 제품(빈칸 찾기) */
+.needs { margin: 4px 0 12px; padding: 8px 0; border-top: 1px solid var(--faded); border-bottom: 1px solid var(--faded); font-size: 14px; }
+.needs h3 { font-size: 13px; color: #6b7280; font-weight: 400; margin: 0 0 4px; }
+.needs p { margin: 2px 0; word-break: keep-all; }
+.needs .need-gap::before { content: "□ "; }

@@ -39,9 +39,38 @@ async function loadShelf() {
   renderFriendBar();
   renderSkinLine(false);
   renderShelf();
-  if (viewingId) { $("revisits").hidden = $("thinking").hidden = true; return; } // 친구 선반에는 내 목록을 띄우지 않는다
+  if (viewingId) { $("revisits").hidden = $("thinking").hidden = $("needs").hidden = true; return; } // 친구 선반에는 내 목록을 띄우지 않는다
   loadRevisits(); // check.js: 선반 위쪽의 '다시 볼 때가 된 제품'
+  loadNeeds();
 }
+
+// 지금 필요한 제품(빈칸 찾기). 빈칸은 크게, 오늘 피부 상태에 쓸 제품은 이름으로 알려 준다.
+// 사라고 부추기지 않도록 기본(수분, 보습·장벽)은 빠졌을 때만 말한다.
+async function loadNeeds() {
+  const box = $("needs");
+  if (!shelfProducts.length) { box.hidden = true; return; }
+  const list = await (await fetch(`/api/profiles/${currentId}/needs`)).json();
+  if (viewingId) return;
+  const more = (names) => names.length > 2 ? `${names.slice(0, 2).join(", ")} 외 ${names.length - 2}개` : names.join(", ");
+  const lines = [];
+  const missingBase = list.filter((n) => n.kind === "base" && !n.have.length);
+  for (const n of missingBase) {
+    lines.push(`<p class="need-gap">지금 쓸 수 있는 <b>${esc(n.label)}</b> 제품이 없어요.</p>`);
+  }
+  if (!missingBase.length) lines.push(`<p class="muted">기본(수분, 보습·장벽)은 다 있어요.</p>`);
+  for (const n of list.filter((x) => x.kind === "condition")) {
+    lines.push(n.have.length
+      ? `<p>오늘 ${esc(n.condition)}엔 <b>${esc(more(n.have))}</b></p>`
+      : `<p class="need-gap">오늘 ${esc(n.condition)}에 쓸 <b>${esc(n.label)}</b> 제품이 없어요.</p>`);
+  }
+  const gap = lines.some((l) => l.includes("need-gap"));
+  box.innerHTML = `<h3>지금 필요한 제품</h3>${lines.join("")}`
+    + (gap ? `<button class="small link" data-need-check>확인하기에서 찾아보기</button>` : "");
+  box.hidden = false;
+}
+$("needs").addEventListener("click", (e) => {
+  if (e.target.closest("[data-need-check]")) document.querySelector('.tabs [data-view="check"]').click();
+});
 
 // 친구 선반을 보는 중이면 맨 위에 "보기만 할 수 있어요"와 돌아가는 버튼
 function renderFriendBar() {

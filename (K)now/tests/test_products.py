@@ -148,3 +148,15 @@ def test_용량은_숫자만_적으면_ml():
     assert clean_volume("50") == "50ml" and clean_volume(" 7.5 ") == "7.5ml"
     assert clean_volume("30g") == "30g" and clean_volume("50ml") == "50ml"
     assert clean_volume("") is None and clean_volume(None) is None
+
+
+def test_지금_필요한_제품_API(tmp_path, monkeypatch):
+    with client(tmp_path, monkeypatch) as c:
+        pid = c.post("/api/profiles", json={"name": "나"}).json()["id"]
+        c.post(f"/api/profiles/{pid}/products", json={"category": "크림", "name": "아무 크림", "raw_ingredients": SERUM,
+                                                       "skin_use": "all"})
+        got = c.get(f"/api/profiles/{pid}/needs").json()
+        assert [n["label"] for n in got] == ["수분", "보습·장벽"] and got[1]["have"] == ["아무 크림"]
+        c.post(f"/api/profiles/{pid}/skin", json={"skin_type": "복합성", "conditions": {"붉고 화끈거림": "조금"}})
+        got = c.get(f"/api/profiles/{pid}/needs").json()
+        assert got[-1]["condition"] == "붉고 화끈거림" and got[-1]["label"] == "진정"

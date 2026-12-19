@@ -272,6 +272,33 @@ def rest_reasons(facts: dict, conditions: dict[str, str]) -> list[str]:
     return reasons
 
 
+def _fits(p: dict, rule: dict) -> bool:
+    """제품 하나가 필요 규칙(config.NEEDS_*)에 맞는지."""
+    return (p.get("main_effect") in rule.get("effects", ()) or p.get("category") in rule.get("categories", ())
+            or bool(set(p.get("situations", [])) & set(rule.get("situations", ()))))
+
+
+def needs(products: list[dict], conditions: dict[str, str]) -> list[dict]:
+    """지금 필요한 제품(빈칸 찾기). 지금 쓸 수 있는 제품(✕·흐린 병 제외)으로만 센다.
+
+    products: 선반 제품({"name", "brand", "main_effect", "category", "situations", "rest", "dormant"})
+    conditions: 오늘 피부 상태 {상태: 정도}
+    반환: [{"kind": "base"|"condition", "label": "수분", "condition": None|"트러블", "have": [제품 이름]}]
+    have가 비어 있으면 빈칸이다. 사라고 부추기지 않도록 기본 두 가지와 오늘 피부 상태만 본다.
+    """
+    usable = [p for p in products if not p.get("rest") and not p.get("dormant")]
+
+    def names(rule):
+        return [(p["brand"] + " " if p.get("brand") else "") + p["name"] for p in usable if _fits(p, rule)]
+    result = [{"kind": "base", "label": label, "condition": None, "have": names(rule)}
+              for label, rule in config.NEEDS_BASE.items()]
+    for condition in conditions:
+        rule = config.NEEDS_BY_CONDITION.get(condition)
+        if rule:
+            result.append({"kind": "condition", "label": rule["label"], "condition": condition, "have": names(rule)})
+    return result
+
+
 def is_dormant(skin_use: str | None, skin_type: str | None) -> bool:
     """휴면 중인지(명세 기능 5): 가장 최근 피부 기록과 제품의 '피부 상태'가 안 맞으면 휴면.
     예: 지성 기록인데 '아주 건조할 때' 제품. 피부 기록이 없으면 판단하지 않는다(휴면 아님)."""

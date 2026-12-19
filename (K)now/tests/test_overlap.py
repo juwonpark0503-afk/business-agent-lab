@@ -292,3 +292,18 @@ def test_rest_reasons_trouble():
     assert rested(moist, "보통") and not rested(dry_serum, "보통") and not rested(sensitive, "보통")
     assert rested(sensitive, "심함")
     assert not rested(calm, "심함") and not rested(for_trouble, "심함")
+
+
+def test_지금_필요한_제품():
+    """빈칸 찾기(2026-12-19 사용자 결정 B): 기본 두 가지 + 오늘 피부 상태. ✕·흐린 병은 지금 못 쓰니 빼고 센다."""
+    from app.core.overlap import needs
+    serum = {"name": "수분 세럼", "brand": "가", "main_effect": "수분", "category": "세럼"}
+    cream = {"name": "수분 크림", "brand": "", "main_effect": "수분", "category": "크림"}
+    cica = {"name": "시카 크림", "brand": "나", "main_effect": "진정", "category": "크림", "dormant": True}
+    got = {n["label"]: n["have"] for n in needs([serum, cream, cica], {})}
+    assert got == {"수분": ["가 수분 세럼", "수분 크림"], "보습·장벽": ["수분 크림"]}  # 크림이면 보습·장벽도 채움
+    # 트러블인데 진정 크림은 흐린 병이라 못 씀 → 빈칸
+    [t] = [n for n in needs([serum, cream, cica], {"트러블": "보통"}) if n["kind"] == "condition"]
+    assert t["label"] == "트러블·진정" and t["have"] == []
+    # ✕(오늘 쉬어 가요) 제품도 빼고 센다
+    assert needs([{**serum, "rest": ["…"]}], {})[0]["have"] == []

@@ -503,6 +503,16 @@ def list_products(profile_id: int):
     return products
 
 
+@router.get("/profiles/{profile_id}/needs")
+def list_needs(profile_id: int):
+    """지금 필요한 제품(빈칸 찾기): 기본(수분, 보습·장벽)과 오늘 피부 상태에 맞는 제품이 지금 쓸 수 있게 있는지."""
+    with connect() as conn:
+        skin = latest_skin(conn, profile_id)
+        conditions = json.loads(skin["conditions"]) if skin and skin["conditions"] else {}
+        products = load_owned(conn, profile_id)
+    return overlap.needs(products, conditions)
+
+
 class Remaining(BaseModel):
     pct: int
 
