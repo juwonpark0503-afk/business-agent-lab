@@ -28,21 +28,37 @@ function showView(name) {
 // ---- 선반 ----
 async function loadShelf() {
   if (!currentId) return;
+  const owner = shelfOwnerId(); // app.js: 친구 선반을 보는 중이면 친구 id
   const [products, skin] = await Promise.all([
-    fetch(`/api/profiles/${currentId}/products`).then((r) => r.json()),
-    fetch(`/api/profiles/${currentId}/skin`).then((r) => r.json()),
+    fetch(`/api/profiles/${owner}/products`).then((r) => r.json()),
+    fetch(`/api/profiles/${owner}/skin`).then((r) => r.json()),
   ]);
+  if (owner !== shelfOwnerId()) return; // 기다리는 사이 다른 선반으로 바꿨으면 버린다
   shelfProducts = products;
   currentSkin = skin;
+  renderFriendBar();
   renderSkinLine(false);
   renderShelf();
+  if (viewingId) { $("revisits").hidden = $("thinking").hidden = true; return; } // 친구 선반에는 내 목록을 띄우지 않는다
   loadRevisits(); // check.js: 선반 위쪽의 '다시 볼 때가 된 제품'
 }
+
+// 친구 선반을 보는 중이면 맨 위에 "보기만 할 수 있어요"와 돌아가는 버튼
+function renderFriendBar() {
+  const bar = $("friend-bar");
+  bar.hidden = !viewingId;
+  if (!viewingId) return;
+  const name = profiles.find((x) => x.id === viewingId)?.name ?? "";
+  bar.innerHTML = `<span>${esc(name)}의 선반을 보고 있어요. 보기만 할 수 있어요.</span>
+    <button class="small" data-back-mine>내 선반으로</button>`;
+}
+$("friend-bar").addEventListener("click", (e) => { if (e.target.closest("[data-back-mine]")) backToMine(); });
 
 function renderShelf() {
   const empty = shelfProducts.length === 0;
   $("shelf-empty").hidden = !empty;
-  $("add-product").hidden = empty;
+  $("add-product").hidden = empty || !!viewingId; // 친구 선반에는 올릴 수 없다
+  $("first-product").hidden = !!viewingId;
   document.querySelector(".seg").hidden = empty;
   if (empty) { $("shelf").innerHTML = ""; return; }
 
@@ -113,8 +129,10 @@ function renderSkinLine(choosing) {
   } else if (currentSkin) {
     const [, m, d] = currentSkin.recorded_on.split("-").map(Number);
     const cond = conditionText(currentSkin.conditions);
-    line.innerHTML = `<span>지금 피부: <strong>${esc(currentSkin.skin_type)}</strong>${cond ? ` · ${esc(cond)}` : ""} · ${m}월 ${d}일 기록</span>
-      <button class="small link" data-skin-open>바꾸기</button>`;
+    line.innerHTML = `<span>${viewingId ? "친구 피부" : "지금 피부"}: <strong>${esc(currentSkin.skin_type)}</strong>${cond ? ` · ${esc(cond)}` : ""} · ${m}월 ${d}일 기록</span>
+      ${viewingId ? "" : '<button class="small link" data-skin-open>바꾸기</button>'}`;
+  } else if (viewingId) {
+    line.hidden = true; // 친구가 피부를 기록하지 않았으면 줄을 숨긴다
   } else {
     line.innerHTML = `<span class="muted">지금 피부를 기록하면 안 맞는 제품을 흐리게 보여드려요.</span>
       <button class="small link" data-skin-open>기록하기</button>`;
@@ -148,6 +166,7 @@ $("skin-line").addEventListener("click", async (e) => {
 // ---- 제품 상세(아래에서 올라오는 판) ----
 function openSheet(p) {
   const row = (label, value) => (value ? `<dt>${label}</dt><dd>${value}</dd>` : "");
+  const mine = !viewingId; // 친구 선반이면 보기만: 산 가격은 숨기고, 남은 양 조절·버튼은 없다
   $("sheet").innerHTML = `
     <div class="sheet-head">
       <div><h3 id="sheet-name">${esc(p.name)}</h3><p class="muted small">${esc(p.brand ?? "")}</p></div>
@@ -163,7 +182,7 @@ function openSheet(p) {
       ${row("상황", esc(p.situations.join(", ")))}
       ${row("피할 때", p.avoid.length ? esc(p.avoid.join(", ")) + "는 피하세요" : "")}
       ${row("자극 주의", p.irritants.length ? `<span class="mark">자극</span> ${esc(p.irritants.join(", "))} <span class="muted small">(1%보다 많이 들어 있을 수 있어요)</span>` : "")}
-      ${row("산 가격", won(p.price))}
+      ${mine ? row("산 가격", won(p.price)) : ""}
       ${row("용량", esc(p.volume ?? ""))}
       ${row("개봉일", p.opened_on ? esc(p.opened_on) : "안 뜯음")}
       ${row("사용 기한", esc(p.expires_on ?? ""))}
@@ -171,8 +190,10 @@ function openSheet(p) {
       ${row("이 날까지", p.use_by ? `<strong>${esc(p.use_by)}</strong> (${p.days_left < 0 ? "지남" : p.days_left + "일 남음"})` : "")}
       ${row("예상 소진일", p.empty_on ? esc(p.empty_on) : '<span class="muted">모름 · 개봉일과 남은 양을 넣으면 계산해요</span>')}
     </dl>
-    ${p.use_by ? "" : '<p class="muted small">사용 기한이나 개봉일을 넣으면 언제까지 써야 하는지 알려드려요.</p>'}
-    <label class="remaining">남은 양 <strong id="sheet-pct">${p.remaining}%</strong>
+    ${p.use_by || !mine ? "" : '<p class="muted small">사용 기한이나 개봉일을 넣으면 언제까지 써야 하는지 알려드려요.</p>'}
+    ${mine ? "" : `<p>남은 양 <strong>${p.remaining}%</strong>${p.remaining_estimated ? ' <span class="muted small">(추정)</span>' : ""}</p>
+      <p class="muted small">친구의 선반이라 보기만 할 수 있어요.</p>`}
+    ${mine ? `<label class="remaining">남은 양 <strong id="sheet-pct">${p.remaining}%</strong>
       <span class="muted small">${p.remaining_estimated ? "(개봉일과 기한으로 추정한 값이에요)" : ""}</span>
       <input type="range" id="sheet-range" min="0" max="100" step="5" value="${p.remaining}">
     </label>
@@ -181,11 +202,12 @@ function openSheet(p) {
       <button class="small" id="sheet-edit">정보 고치기</button>
       <button class="small" id="sheet-delete">잘못 올렸어요</button>
       <button id="sheet-save">남은 양 저장하기</button>
-    </div>`;
+    </div>` : ""}`;
   $("sheet").hidden = $("sheet-back").hidden = false;
   bindExplain($("sheet")); // effects.js: 방식 1의 병 누르기
-  $("sheet-range").addEventListener("input", (e) => ($("sheet-pct").textContent = e.target.value + "%"));
   $("sheet-close").addEventListener("click", closeSheet);
+  if (!mine) return;
+  $("sheet-range").addEventListener("input", (e) => ($("sheet-pct").textContent = e.target.value + "%"));
   $("sheet-edit").addEventListener("click", () => { closeSheet(); openEdit(p.id); });
   $("sheet-save").addEventListener("click", async () => {
     const res = await fetch(`/api/products/${p.id}/remaining`, {

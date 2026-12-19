@@ -3,6 +3,9 @@ const $ = (id) => document.getElementById(id);
 // 지금 보고 있는 프로필. 목록은 서버에서, 마지막 선택은 브라우저(localStorage)에 기억한다.
 let profiles = [];
 let currentId = null;
+// 친구 선반을 보는 중이면 그 프로필 id(읽기 전용). null이면 내 선반. 확인하기·장부는 언제나 내 프로필(currentId)로 한다.
+let viewingId = null;
+const shelfOwnerId = () => viewingId ?? currentId;
 const menu = $("profile-menu");
 
 function showMsg(text) { $("msg").textContent = text; }
@@ -53,6 +56,7 @@ document.addEventListener("click", (e) => { if (!menu.contains(e.target)) openMe
 function selectProfile(id) {
   const p = profiles.find((x) => String(x.id) === String(id)) ?? profiles[0];
   currentId = p.id;
+  viewingId = null;
   localStorage.setItem("profileId", p.id);
   $("profile-toggle").textContent = p.name + "의 선반 ▾";
   $("shelf-title").textContent = p.name + "의 선반";
@@ -61,6 +65,31 @@ function selectProfile(id) {
   $("profile-list").innerHTML = profiles.map((x) =>
     `<button class="menu-item${x.id === p.id ? " current" : ""}" data-id="${x.id}">${x.id === p.id ? "✓ " : ""}${x.name}</button>`
   ).join("");
+  // 다른 프로필은 '선반 보기'(읽기 전용)로도 고를 수 있다
+  const others = profiles.filter((x) => x.id !== p.id);
+  $("friend-list").innerHTML = others.length
+    ? `<hr><p class="menu-title">친구 선반 보기</p>` + others.map((x) =>
+      `<button class="menu-item" data-view-id="${x.id}">${x.name}의 선반 보기</button>`).join("")
+    : "";
+}
+$("friend-list").addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-view-id]");
+  if (!btn) return;
+  openMenu(false);
+  viewFriend(Number(btn.dataset.viewId));
+});
+// 친구 선반 보기: 선반 화면으로 가서 그 프로필의 선반을 읽기 전용으로 그린다
+function viewFriend(id) {
+  viewingId = id;
+  const name = profiles.find((x) => x.id === id)?.name ?? "";
+  $("shelf-title").textContent = name + "의 선반";
+  document.querySelector('.tabs [data-view="shelf"]').click();
+  loadShelf(); // static/shelf.js
+}
+function backToMine() {
+  viewingId = null;
+  $("shelf-title").textContent = profiles.find((x) => x.id === currentId)?.name + "의 선반";
+  loadShelf();
 }
 $("profile-list").addEventListener("click", (e) => {
   const btn = e.target.closest("button[data-id]");

@@ -15,6 +15,8 @@
       <button id="profile-toggle" class="small" aria-haspopup="true" aria-expanded="false"></button>
       <div id="profile-menu" class="profile-menu" hidden>
         <div id="profile-list"></div>
+        <!-- 친구 선반 보기(읽기 전용): 다른 프로필의 선반을 고치지 않고 본다 -->
+        <div id="friend-list"></div>
         <hr>
         <button id="profile-add" class="menu-item">+ 프로필 만들기</button>
         <button id="export" class="menu-item">이 선반 내보내기</button>
@@ -36,6 +38,8 @@
           <button class="small" data-group="effect">효능별</button>
         </div>
       </div>
+      <!-- 친구 선반을 보는 중일 때만 보이는 줄 -->
+      <div id="friend-bar" class="friend-bar" hidden></div>
       <!-- 지금 피부(가장 최근 기록). 안 맞는 제품은 선반에서 흐리게(휴면) 그린다 -->
       <div id="skin-line" class="skin-line" hidden></div>
       <div id="revisits" class="revisits" hidden></div>
