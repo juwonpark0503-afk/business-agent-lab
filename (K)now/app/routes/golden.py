@@ -42,6 +42,7 @@ def analyze_catalog(conn) -> dict[str, dict]:
         use = recommend_use(conn, items, tags, adv["effects"], p["name"])
         out[catalog_key(p)] = {
             "brand": p["brand"], "name": p["name"], "category": p["category"], "source": p.get("source"),
+            "raw_ingredients": p["raw_ingredients"],
             "items": items, "tags_of": tags, "skin_use": use["skin_use"], "advertised": adv["effects"],
             "main_effect": overlap.product_main_effect(items, tags, profile, adv["effects"]),
             "recognition": overlap.recognition(items),
@@ -63,7 +64,8 @@ def list_golden():
     """정답 입력 화면: 쌍마다 두 제품의 이름·카테고리·주력 효능·대표 성분과 지금 고른 정답. 앱의 판정은 주지 않는다."""
     with connect() as conn:
         info = analyze_catalog(conn)
-    show = lambda k: {key: info[k][key] for key in ("brand", "name", "category", "main_effect", "key_ingredients")}
+    show = lambda k: {key: info[k][key] for key in ("brand", "name", "category", "main_effect", "key_ingredients",
+                                                     "raw_ingredients", "source")}
     return [{"id": g["id"], "a": show(g["a"]), "b": show(g["b"]), "label": g.get("label")}
             for g in load_golden() if g["a"] in info and g["b"] in info]
 

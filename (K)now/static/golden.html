@@ -17,6 +17,9 @@
     .prod .swatch { margin-top: 4px; }
     .prod .nm { font-weight: 700; word-break: keep-all; }
     .prod .meta { grid-column: 2; font-size: 13px; color: #4b5563; word-break: keep-all; }
+    .prod details { grid-column: 2; font-size: 12.5px; color: #4b5563; }
+    .prod summary { cursor: pointer; color: #6b7280; }
+    .prod details p { margin: 4px 0 0; line-height: 1.5; word-break: keep-all; }
     .answers { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
     .answers button { flex: 1; min-width: 100px; padding: 8px 4px; border: 1px solid var(--shelf); background: #fff; border-radius: 6px; font: inherit; font-size: 14px; cursor: pointer; }
     .answers button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
@@ -25,7 +28,7 @@
 <body>
   <main class="golden">
     <h1>정답 만들기</h1>
-    <p class="muted small">왼쪽 제품을 이미 갖고 있을 때 오른쪽 제품을 살지, 느낌대로 골라 주세요. 누르면 바로 저장돼요. 다시 누르면 바뀌어요.</p>
+    <p class="muted small">'가진 것'을 이미 갖고 있을 때 '살 것'을 살지 골라 주세요. 헷갈리면 '전성분 보기'를 펼쳐 보세요(앞쪽 성분일수록 많이 들어 있어요). 누르면 바로 저장되고, 다시 누르면 지워져요.</p>
     <div class="progress" id="progress"></div>
     <div id="pairs"></div>
   </main>
@@ -39,7 +42,9 @@
     const prodHTML = (p, label) => `<div class="prod">
       <span class="swatch" style="background:${effectColor(p.main_effect)}"></span>
       <span class="nm">${label} ${esc(p.brand)} ${esc(p.name)}</span>
-      <span class="meta">${esc(p.category)} · ${esc(p.main_effect ?? "효능 모름")}${p.key_ingredients.length ? " · 대표 성분: " + esc(p.key_ingredients.join(", ")) : ""}</span></div>`;
+      <span class="meta">${esc(p.category)} · ${esc(p.main_effect ?? "효능 모름")}${p.key_ingredients.length ? " · 대표 성분: " + esc(p.key_ingredients.join(", ")) : ""}</span>
+      <details><summary>전성분 보기</summary><p>${esc(p.raw_ingredients)}</p>
+        ${p.source ? `<p><a href="${esc(p.source)}" target="_blank" rel="noopener">올리브영 상품 페이지</a></p>` : ""}</details></div>`;
 
     function render() {
       const done = pairs.filter((p) => p.label).length;
