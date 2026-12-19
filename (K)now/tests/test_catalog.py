@@ -23,13 +23,13 @@ def test_다른_프로필이_올린_제품도_찾는다(tmp_path, monkeypatch):
 
 
 def test_제품_전성분_목록에서도_찾는다(tmp_path, monkeypatch):
-    """data/products.txt(2026-12-20 사용자가 준 올리브영 전성분 목록)도 찾는다. 토너는 앱 카테고리가 아니라 뺀다."""
+    """data/products.txt(2026-12-20 사용자가 준 올리브영 전성분 목록)도 찾는다. 앱에 없는 카테고리(예: 마스크)는 뺀다."""
     import app.routes.catalog as catalog
     txt = tmp_path / "products.txt"
     txt.write_text("#출처: https://example.com/1 / 받은 날짜: 2026-12-20\n"
                    "[어워즈] 시카 크림 50ml 더블기획|가나|크림||정제수, 글리세린, 판테놀\n"
                    "#출처: https://example.com/2 / 받은 날짜: 2026-12-20\n"
-                   "시카 토너 200ml|가나|토너||정제수, 판테놀\n", encoding="utf-8")
+                   "시카 마스크 10매|가나|마스크||정제수, 판테놀\n", encoding="utf-8")
     monkeypatch.setattr(catalog, "PRODUCTS_TXT", txt)
     catalog.load_products_txt.cache_clear()
     with client(tmp_path, monkeypatch) as c:
