@@ -23,7 +23,7 @@ python3 -m venv .venv
 ```
 
 에이전트에 Gemini를 쓰려면 `.env`에 `GEMINI_API_KEY=...`를 넣습니다(무료 키, 커밋하지 않음). 없으면 규칙만으로 돕니다.
-채점: `scripts/eval_criterion1.py --round3`, `eval_criterion2.py`, `eval_criterion3.py`, `eval_criterion4.py`.
+채점(기준 1~4 한 번에): `.venv/bin/python scripts/eval_all.py`
 
 Python 3.10 이상. 켜면 `know.db`(SQLite)를 만들고 성분 사전과 태그를 채웁니다.
 
