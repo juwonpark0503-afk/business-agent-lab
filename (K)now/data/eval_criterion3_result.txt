@@ -1,0 +1,39 @@
+[O] 1. 제품 하나, 선반에 비슷한 게 많음
+    기대: look_shelf → judge → money_dates → finish
+    실제: look_shelf → judge → money_dates → finish
+      1. look_shelf    (llm) 선반 제품 13개
+      2. judge         (llm) 판정 No: 같은 종류이고 이름에 같은 핵심 성분이 있어요. 하는 일은 97% 비슷해요
+      3. money_dates   (llm) 수분 제품 4개, 산 금액 35200원, 가장 늦은 소진일 2026-12-10
+      4. finish        (llm) 끝
+    기록: logs/agent/criterion3-llm-1.jsonl
+[O] 2. 제품 하나, 전성분 인식률이 낮음
+    기대: look_shelf → judge → ask_user
+    실제: look_shelf → judge → ask_user
+      1. look_shelf    (llm) 선반 제품 13개
+      2. judge         (llm) 판정 보류: 전성분 중 아는 성분이 42%뿐이라 판정을 보류해요 (기준 70%). 성분 이름이 잘려 있거나 다른 글이 섞였는지 확인하고 다시 붙여 넣어 주세요.
+      3. ask_user      (llm) 질문: 전성분을 다 읽지 못했어요. 쇼핑몰의 전성분을 통째로 다시 붙여 넣어 주시겠어요?
+    기록: logs/agent/criterion3-llm-2.jsonl
+[O] 3. 장바구니 3개
+    기대: look_shelf → review_cart → finish
+    실제: look_shelf → review_cart → finish
+      1. look_shelf    (llm) 선반 제품 13개
+      2. review_cart   (llm) 사도 되는 것 2개, 뺄 것 1개, 보류 0개
+      3. finish        (llm) 끝
+    기록: logs/agent/criterion3-llm-3.jsonl
+[O] 4. 피부 고민, 피부 기록이 최신
+    기대: look_shelf → check_skin → build_routine → finish
+    실제: look_shelf → check_skin → build_routine → finish
+      1. look_shelf    (llm) 선반 제품 13개
+      2. check_skin    (llm) 피부 기록 0일 전
+      3. build_routine (llm) 아침 2개, 저녁 2개, 살 것 ['트러블']
+      4. finish        (llm) 끝
+    기록: logs/agent/criterion3-llm-4.jsonl
+[O] 5. 피부 고민, 피부 기록이 오래됨
+    기대: look_shelf → check_skin → ask_user
+    실제: look_shelf → check_skin → ask_user
+      1. look_shelf    (llm) 선반 제품 13개
+      2. check_skin    (rule(가드)) 피부 기록 111일 전 (오래됨, stale)
+      3. ask_user      (llm) 질문: 피부 기록이 오래됐어요. 요즘 피부는 건성·복합성·지성 중 어디에 가까운가요?
+    기록: logs/agent/criterion3-llm-5.jsonl
+
+순서를 고른 쪽: Gemini(gemini-3.5-flash-lite) · 경로 일치 5/5 → 통과
