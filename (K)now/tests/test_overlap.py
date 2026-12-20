@@ -334,3 +334,13 @@ def test_이름의_핵심_성분():
     table = {"PDRN": ["pdrn", "피디알엔"], "히알루론산": ["히알루론"]}
     assert overlap.name_heroes("VT 피디알엔 에센스", table) == {"PDRN"}
     assert overlap.name_heroes("PDRN 히알루론산 세럼", table) == {"PDRN", "히알루론산"}
+
+
+def test_informed_규칙은_이름의_핵심_성분이_같으면_No(monkeypatch):
+    """2026-12-20 3차 규칙: 성분까지 보고 답한 사용자는 같은 종류·같은 핵심 성분이면 '안 살래요'."""
+    monkeypatch.setattr(config, "PARTS_NO_INGREDIENT", 0.3)
+    monkeypatch.setattr(config, "PARTS_KNOW_EFFECT", 0.8)
+    assert overlap.verdict_by_informed(0.1, 0.5, True, False, True) == "No"
+    assert overlap.verdict_by_informed(0.1, 0.5, False, False, True) == "Now"   # 종류가 다르면 No가 아니다
+    assert overlap.verdict_by_informed(0.4, 0.5, True, True, False) == "Now"    # 계절이 멀면 No가 아니다
+    assert overlap.verdict_by_informed(0.1, 0.9, True, False, False) == "Know"

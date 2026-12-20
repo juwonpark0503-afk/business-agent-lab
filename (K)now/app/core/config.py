@@ -119,7 +119,10 @@ EFFECT_RATIO = 0.5
 #                  같은 역할·계절 안 멂·성분 점수 PARTS_NO_INGREDIENT 이상 → No
 #                  효능 점수 PARTS_KNOW_EFFECT 이상 또는 이름의 핵심 성분이 같음 → Know / 그 외 Now
 # 1차 시험(검증용 10쌍, hero 규칙): 4/10 미달(data/eval_criterion1_round1.txt). 2차는 새 10쌍으로(scripts/eval_criterion1.py --round2)
-VERDICT_RULE = "parts"
+#   "informed"   = 3차(2026-12-20): 사용자가 성분까지 보고 답한 2차 10쌍에서 찾음. 이름만 보고 답한 1차와 달리
+#                  이름의 핵심 성분이 같으면 '안 살래요'였다. 같은 역할·계절 안 멂·(성분 점수 PARTS_NO_INGREDIENT 이상
+#                  또는 이름의 핵심 성분 같음) → No / 효능 점수 PARTS_KNOW_EFFECT 이상 → Know / 그 외 Now
+VERDICT_RULE = "informed"
 PARTS_NO_INGREDIENT = 0.28    # 30쌍에서 22개를 맞힌 구간(0.26~0.29)의 값
 PARTS_KNOW_EFFECT = 0.75      # 30쌍에서 22개를 맞힌 구간(0.75~0.76)의 값
 NO_THRESHOLD = 0.6            # 제안서 출발값. 정답 20쌍으로 조정
