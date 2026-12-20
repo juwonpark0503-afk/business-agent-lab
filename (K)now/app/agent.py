@@ -166,7 +166,7 @@ def run_tool(tool: str, request: dict, done: dict, conn, profile_id: int, today:
                 "notes": r["notes"]}
     if tool == "ask_user":
         if done.get("judge", {}).get("verdict") == "보류":
-            return {"question": "전성분을 다 읽지 못했어요. 쇼핑몰의 전성분을 통째로 다시 붙여 넣어 주시겠어요?"}
+            return {"question": "전성분을 다 읽지 못했어요. 제품의 전성분을 통째로 다시 붙여 넣어 주시겠어요?"}
         return {"question": "피부 기록이 오래됐어요. 요즘 피부는 건성·복합성·지성 중 어디에 가까운가요?"}
     return {}
 

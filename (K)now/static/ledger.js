@@ -56,23 +56,41 @@ function expiringHTML(s) {
     </ul>`;
 }
 
-// 내역: 통장처럼 한 줄씩. 열은 날짜, 내용, 금액. 최근 것이 위. (선반 총액 칸은 2026-12-19 사용자 결정으로 뺌)
+// 내역: 종이 장부(금전출납부)처럼. 열은 날짜, 적요, 쓴 돈, 아낀 돈. 최근 달이 위, 달마다 합계 줄.
+// (2026-12-21 사용자 요청 "진짜 장부처럼". 선반 총액 칸은 2026-12-19 결정대로 없음.
+//  들임 → 쓴 돈, 참음 → 아낀 돈, 비움(다 씀)은 돈이 오가지 않아 적요에만 적는다.)
 function entriesHTML(entries) {
   if (!entries.length) {
     return `<h3 class="ledger-h">내역</h3>
       <p class="muted">아직 기록이 없어요. 선반에 제품을 올리거나, 확인하기에서 "안 사기로 함"·"샀어요"를 고르면 여기에 쌓여요.</p>`;
   }
-  // 가격을 몰라 0원으로 적힌 줄은 "가격 모름"으로 보인다
-  const amount = (e) => !e.amount ? '<span class="muted small">가격 모름</span>'
-    : e.kind === "들임" ? "+" + num(e.amount) : e.kind === "비움" ? "−" + num(e.amount) : num(e.amount);
+  // 삼·안 삼은 금액이 어느 칸에 있는지로 알 수 있어 적지 않고, 돈이 오가지 않는 '다 씀'만 적는다
+  // 금액 칸: 가격을 몰라 0원으로 적힌 줄은 "가격 모름"
+  const cell = (e, kind) => e.kind !== kind ? "" : e.amount ? num(e.amount) : '<span class="muted small">모름</span>';
+  // 달마다 묶기(entries는 최근 것이 위)
+  const months = [];
+  for (const e of entries) {
+    const key = e.entry_on.slice(0, 7);
+    if (!months.length || months.at(-1).key !== key) months.push({ key, rows: [] });
+    months.at(-1).rows.push(e);
+  }
+  const sum = (rows, kind) => rows.filter((e) => e.kind === kind).reduce((a, e) => a + (e.amount || 0), 0);
+  const body = months.map((m) => {
+    const [y, mo] = m.key.split("-");
+    return m.rows.map((e) => `<tr class="k-${e.kind}">
+        <td class="num date">${e.entry_on.slice(5).replace("-", ".")}</td>
+        <td>${e.kind === "비움" ? '<span class="note">다 씀</span>' : ""}${esc(e.product_name)}</td>
+        <td class="num out">${cell(e, "들임")}</td>
+        <td class="num save">${cell(e, "참음")}</td></tr>`).join("") +
+      `<tr class="month-total"><td colspan="2">${y}년 ${Number(mo)}월 합계</td>
+        <td class="num out">${num(sum(m.rows, "들임"))}</td><td class="num save">${num(sum(m.rows, "참음"))}</td></tr>`;
+  }).join("");
   return `<h3 class="ledger-h">내역</h3>
+    <div class="ledger-paper">
     <table class="ledger-table">
-      <thead><tr><th>날짜</th><th>내용</th><th class="num">금액</th></tr></thead>
-      <tbody>${entries.map((e) => `<tr class="k-${e.kind}">
-        <td class="num date">${shortDate(e.entry_on)}</td>
-        <td><span class="kind">${e.kind}</span> ${esc(e.product_name)}</td>
-        <td class="num">${amount(e)}</td></tr>`).join("")}
-      </tbody>
+      <thead><tr><th>날짜</th><th>적요</th><th class="num">쓴 돈</th><th class="num">아낀 돈</th></tr></thead>
+      <tbody>${body}</tbody>
     </table>
-    <p class="muted small">들임은 산 것, 비움은 다 쓴 것, 참음은 확인하고 안 사기로 한 것이에요.</p>`;
+    </div>
+    <p class="muted small">쓴 돈은 산 제품, 아낀 돈은 확인하고 안 사기로 한 제품이에요. '다 씀'은 다 써서 선반에서 내린 제품이에요.</p>`;
 }

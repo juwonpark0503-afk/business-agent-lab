@@ -216,9 +216,11 @@ button.link { border: 0; padding: 4px 2px; text-decoration: underline; text-unde
 
 /* ---------- 장부 ---------- */
 /* 요약 세 줄: 숫자는 고정폭으로 오른쪽 정렬 */
-.ledger-sum { margin: 0 0 20px; }
-.sum-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 0;
-           border-bottom: 1px solid var(--faded); }
+/* 장부 첫 장처럼: 흰 종이에 위아래 두 줄 */
+.ledger-sum { margin: 0 0 20px; background: #fff; border: 1px solid var(--shelf); border-radius: var(--r-field); padding: 4px 14px; }
+.sum-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 0;
+           border-bottom: 1px dashed var(--faded); }
+.sum-row:last-child { border-bottom: 0; }
 .sum-row dt { font-size: 15px; }
 .sum-row dd { margin: 0; font-size: 18px; font-weight: 700; white-space: nowrap; }
 .ledger-h { font-size: 15px; margin: 24px 0 8px; }
@@ -232,16 +234,23 @@ button.link { border: 0; padding: 4px 2px; text-decoration: underline; text-unde
 .eg-items { margin: 4px 0 0 18px; font-size: 13px; color: #4b5563; word-break: keep-all; }
 .ledger-soon { list-style: none; padding: 0; margin: 0; font-size: 14px; }
 .ledger-soon li { display: flex; justify-content: space-between; padding: 4px 0; }
-/* 내역 표: 통장처럼 */
+/* 내역 표: 종이 장부처럼(2026-12-21 사용자 요청). 흰 종이, 가는 가로줄, 칸마다 세로줄,
+   머리줄과 달 합계 아래 두 줄. 숫자는 고정폭 오른쪽 정렬 */
+.ledger-paper { background: #fff; border: 1px solid var(--shelf); border-radius: var(--r-field); overflow: hidden; }
 .ledger-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-.ledger-table th { font-weight: 400; color: #6b7280; font-size: 12px; text-align: left; padding: 4px 4px 6px; border-bottom: 1px solid var(--shelf); }
-.ledger-table th.num { text-align: right; }
-.ledger-table td { padding: 8px 4px; border-bottom: 1px solid var(--faded); vertical-align: top; word-break: keep-all; overflow-wrap: anywhere; }
-.ledger-table td.date { text-align: left; color: #6b7280; white-space: nowrap; }
+.ledger-table th { font-weight: 700; font-size: 12px; text-align: center; padding: 8px 6px; border-bottom: 3px double var(--ink); }
+.ledger-table th.num { text-align: center; }
+.ledger-table td { padding: 7px 6px; border-bottom: 1px solid var(--faded); vertical-align: top; word-break: keep-all; overflow-wrap: anywhere; line-height: 1.45; }
+.ledger-table th + th, .ledger-table td + td { border-left: 1px solid var(--faded); }
+.ledger-table th:nth-child(1), .ledger-table td.date { width: 3.4em; }
+.ledger-table th:nth-child(3), .ledger-table th:nth-child(4) { width: 4.8em; }
+.ledger-table td.date { text-align: center; color: #6b7280; white-space: nowrap; }
 .ledger-table td.num { white-space: nowrap; }
-.ledger-table .kind { font-size: 11px; padding: 0 4px; border: 1px solid #6b7280; border-radius: 3px; margin-right: 2px; }
-/* 참음은 선반 총액과 상관없으므로 금액을 옅게 */
-.ledger-table tr.k-참음 td:nth-child(3) { color: #6b7280; }
+.ledger-table .note { font-size: 11px; color: #6b7280; margin-right: 4px; }
+.ledger-table tr.k-비움 td:nth-child(2) { color: #6b7280; }
+.ledger-table tr.month-total td { font-weight: 700; background: var(--bg); border-bottom: 3px double var(--ink); }
+.ledger-table tr.month-total td:first-child { text-align: right; font-size: 12px; }
+.ledger-table tbody tr:last-child td { border-bottom: 0; }
 /* 고민 중인 제품: 이름은 한 줄 전체, 버튼은 그 아래 오른쪽(좁은 화면에서 버튼 글자가 쪼개지지 않게) */
 #thinking .revisit-row { flex-wrap: wrap; }
 #thinking .decide-buttons { margin-left: auto; }
