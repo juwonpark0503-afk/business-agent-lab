@@ -250,5 +250,12 @@
   인식률 overlap.recognition, config.RECOGNITION_MIN 0.7 미만이면 확인하기가 '보류'(기록 안 함, 모르는 성분 보여 줌).
   LLM: 구글 Gemini 무료 키(사용자: 돈 안 씀), (K)now/.env의 GEMINI_API_KEY(gitignore), 모델 gemini-3.5-flash-lite.
   토너: 2단계(조합 추천)에서 카테고리 추가 + 새 병 모양(사용자: 에센스 병 같이 쓰지 말고 새로).
+- 2026-12-20 합격 기준 1 결과(정직하게 README에): 1차 hero 규칙(조정용 20쌍, 이름만 보고 답함) 검증 10쌍 4/10.
+  2차: 30쌍 전부로 parts 규칙(config.VERDICT_RULE, 성분 점수 28%↑ No / 효능 75%↑ 또는 이름 핵심 성분 같음 Know)을 먼저 커밋해 고정,
+  새 10쌍(같은 핵심 성분 7·같은 라인 3, scripts/replace_round2_pairs.py)을 사용자가 **성분까지 보고** 답함 → 4/10. 사용자는 9쌍이 No.
+  결과 data/eval_criterion1_round1.txt, round2.txt. 첫 2차 10쌍은 답이 서버에 저장되지 않아 버림(golden.html에 저장 실패 경고 추가).
+- **2026-12-20 사용자가 정한 앱의 메시지**: "이름이 달라도 성분은 비슷할 수 있다. 성분을 알고 소비하자."
+  예: 메디큐브 PDRN 콜라겐 캡슐크림 ↔ 아누아 PDRN 히알루론산 수분 크림(이름은 콜라겐/수분, 효능 95% 비슷, 콜라겐은 둘 다 1% 이하).
+  이름만 보고 답한 1차와 성분을 보고 답한 2차의 차이가 곧 앱이 필요한 이유(README·영상의 중심).
 - 알려진 사소한 문제: pytest의 httpx → httpx2 경고(동작 무관)
 - 주의: `pkill -f "python run.py"`를 Bash 도구 안에서 다른 명령과 함께 쓰면 그 셸까지 죽는다(명령 문자열이 일치). 따로 실행할 것.
