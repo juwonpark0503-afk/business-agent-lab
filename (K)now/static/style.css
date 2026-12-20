@@ -97,6 +97,10 @@ button.link { border: 0; padding: 4px 2px; text-decoration: underline; text-unde
 .bottle-btn { background: transparent; color: var(--ink); padding: 0 2px; width: 80px; display: flex; flex-direction: column;
               align-items: center; font-weight: 400; border-radius: var(--r-field); }
 .bottle-btn svg { display: block; }
+/* 마우스를 올리면 병이 살짝 올라간다(2026-12-21 사용자 결정. 명세의 '움직임은 확인하기에서만'보다 우선) */
+.bottle-btn { transition: transform .18s ease; }
+.bottle-btn:hover, .bottle-btn:focus-visible { transform: translateY(-6px); }
+@media (prefers-reduced-motion: reduce) { .bottle-btn, .bottle-btn:hover, .bottle-btn:focus-visible { transition: none; transform: none; } }
 .bottle-text { min-height: 2.8em; display: flex; flex-direction: column; align-items: center; } /* 글자 줄 수가 달라도 병 바닥이 맞게 */
 /* 브랜드는 윗줄, 제품명은 아랫줄. 이름을 자르지 않고 끝까지 보이게 줄을 바꾼다 */
 .bottle-brand { font-size: 11px; line-height: 1.3; color: #6b7280; }
