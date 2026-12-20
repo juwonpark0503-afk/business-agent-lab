@@ -1,36 +1,7 @@
 // 내세우는 효능과 '성분이 하는 일'(2026-12-15). app.js($, menu), shelf.js(esc), bottles.js를 함께 쓴다.
 //
-// 시험 중(사용자가 써 보고 고르기로 함):
-//   효능 버튼  A = 제품명과 전성분만으로 정함(버튼 없음)
-//              B = 이름에 효능 단어가 없으면 '내세우는 효능' 버튼을 보여 줌(선택)
-//   제품 상세  1 = 병 하나와 문장. 병을 누르면 색 층 병과 비율이 펼쳐짐
-//              2 = 처음부터 병 두 개(내세우는 효능 / 성분이 하는 일)와 문장
-// 고른 값은 이 브라우저(localStorage)에만 기억한다. 하나로 정하면 스위치는 지운다.
-
-const testMode = {
-  get effect() { return localStorage.getItem("test.effect") || "A"; },
-  get detail() { return localStorage.getItem("test.detail") || "1"; },
-};
-
-function renderTestSwitches() {
-  const row = (key, label, options) => `<p class="test-label">${label}</p><div class="seg test-seg">` +
-    options.map(([v, text]) => `<button class="small${testMode[key] === v ? " on" : ""}" data-test="${key}" data-value="${v}">${text}</button>`).join("") +
-    `</div>`;
-  $("test-switches").innerHTML = `<hr><p class="muted small test-title">시험 중 (써 보고 고르기)</p>` +
-    row("effect", "효능 버튼", [["A", "A 이름+성분"], ["B", "B 버튼 보임"]]) +
-    row("detail", "제품 상세", [["1", "1 병 누르면"], ["2", "2 병 두 개"]]);
-}
-$("test-switches").addEventListener("click", (e) => {
-  e.stopPropagation(); // 메뉴가 닫히지 않게
-  const b = e.target.closest("[data-test]");
-  if (!b) return;
-  localStorage.setItem("test." + b.dataset.test, b.dataset.value);
-  renderTestSwitches();
-  updateClaimBox("f");
-  updateClaimBox("c");
-  showMsg("");  // 한 일을 다시 알려 주는 문장은 쓰지 않는다(2026-12-21 사용자 요청)
-});
-renderTestSwitches();
+// 2026-12-21 사용자 결정: 효능 버튼은 A(제품명과 전성분만으로 정함, 버튼 없음), 제품 상세는 1(병 하나와 문장,
+// 병을 누르면 색 층 병과 비율). 시험 스위치와 B·2 방식은 지웠다. 예전에 B로 고른 값(claimed_effects)은 서버에 그대로 남아 쓰인다.
 
 // ---- 받침에 따라 조사 붙이기 ----
 function josa(word, pair) {
@@ -41,40 +12,9 @@ function josa(word, pair) {
   return word + (has ? withB : without);
 }
 
-// ---- 제품명 단서와 내세우는 효능 버튼(B 방식) ----
-let nameHints = {};
-fetch("/api/name-hints").then((r) => r.json()).then((h) => { nameHints = h; updateClaimBox("f"); updateClaimBox("c"); });
-
-function nameHasHint(name) {
-  const n = String(name || "").replace(/\s/g, "").toLowerCase();
-  return Object.values(nameHints).some((words) => words.some((w) => n.includes(w.toLowerCase())));
-}
-
-// prefix: "f"(제품 올리기) 또는 "c"(확인하기). 버튼은 B 방식이고 이름이 있으면서 단서가 없을 때만 보인다.
-function updateClaimBox(prefix) {
-  const box = $(prefix + "-claim");
-  const form = box.closest("form");
-  const chips = box.querySelector(".claim-chips");
-  if (!chips.children.length) {
-    chips.innerHTML = Object.keys(EFFECT_VARS).map((e) =>
-      `<label class="radio"><input type="checkbox" name="claimed_effects" value="${e}"> <span>${e}</span></label>`).join("");
-  }
-  const name = form.elements.name.value.trim();
-  box.hidden = !(testMode.effect === "B" && name && !nameHasHint(name));
-}
-// 숨겨진 버튼은 보내지 않는다
-function pickedClaims(prefix) {
-  const box = $(prefix + "-claim");
-  return box.hidden ? [] : [...box.querySelectorAll("input:checked")].map((c) => c.value);
-}
-function setClaims(prefix, list) {
-  updateClaimBox(prefix);
-  $(prefix + "-claim").querySelectorAll("input").forEach((c) => (c.checked = (list || []).includes(c.value)));
-}
-for (const prefix of ["f", "c"]) {
-  const form = $(prefix + "-claim").closest("form");
-  form.elements.name.addEventListener("input", () => updateClaimBox(prefix));
-}
+// 내세우는 효능 버튼(B 방식)은 지웠다. 입력 화면은 언제나 빈 목록을 보낸다.
+function pickedClaims() { return []; }
+function setClaims() {}
 
 // ---- 성분이 하는 일: 효능 비율을 위 3개 + 기타로 ----
 function topShares(shares) {
@@ -129,21 +69,13 @@ function explainSentences(p) {
            body: `성분이 하는 일 중 ${top.name} 쪽이 가장 많아요(${top.pct}%).` };
 }
 
-// 제품 상세 윗부분. 방식 1: 병 하나 + 문장, 병을 누르면 색 층 병과 비율. 방식 2: 처음부터 병 두 개 + 문장.
+// 제품 상세 윗부분: 병 하나 + 문장, 병을 누르면 색 층 병과 비율.
 function explainHTML(p) {
   const t = explainSentences(p);
   const text = `<div class="ex-text"><p class="ex-lead">${esc(t.lead)}</p><p class="ex-body">${esc(t.body)}</p>
     ${t.why ? `<p class="muted small">${esc(t.why)}</p>` : ""}</div>`;
   const layered = `<div class="ex-cell">${layeredBottleSVG(p.category, p.container, p.shares, 92)}
     <div><p class="ex-cap">성분이 하는 일</p>${shareLegend(p.shares)}</div></div>`;
-  if (testMode.detail === "2") {
-    return `<div class="explain">
-      <div class="ex-two">
-        <div class="ex-cell">${sizedBottle(p, 92)}<div><p class="ex-cap">${p.advertised ? "내세우는 효능" : "주력 효능"}</p>
-          <p class="ex-big">${esc(p.main_effect ?? "모름")}</p></div></div>
-        ${p.shares.length ? layered : ""}
-      </div>${text}</div>`;
-  }
   return `<div class="explain">
     <div class="ex-one">
       <button type="button" class="ex-bottle" aria-expanded="false" aria-controls="ex-more" title="성분이 하는 일 보기">${sizedBottle(p, 96)}</button>
@@ -153,7 +85,7 @@ function explainHTML(p) {
     <div id="ex-more" class="ex-more" hidden>${layered}</div>` : ""}
   </div>`;
 }
-// 방식 1의 병 누르기(제품 상세를 그린 뒤 부른다)
+// 병 누르기(제품 상세를 그린 뒤 부른다)
 function bindExplain(root) {
   const btn = root.querySelector(".ex-bottle");
   const more = root.querySelector("#ex-more");

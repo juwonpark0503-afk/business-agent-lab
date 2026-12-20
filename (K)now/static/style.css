@@ -274,12 +274,6 @@ button.link { border: 0; padding: 4px 2px; text-decoration: underline; text-unde
 .use-group details[open] { display: flex; flex-direction: column; gap: 12px; }
 
 /* ---- 내세우는 효능 / 성분이 하는 일 (static/effects.js, 2026-12-15 시험 중) ---- */
-.form .claim .claim-chips { display: flex; flex-wrap: wrap; gap: 6px 14px; }
-.form .claim legend { font-size: 14px; }
-.test-title { margin: 4px 12px 2px; }
-.test-label { margin: 6px 12px 2px; font-size: 13px; }
-.test-seg { padding: 0 12px; }
-.test-seg button { font-size: 12px; padding: 4px 8px; }
 .explain { margin: 12px 0 4px; word-break: keep-all; overflow-wrap: anywhere; }
 .ex-one { display: flex; gap: 12px; align-items: flex-end; }
 .ex-bottle { background: transparent; border: 0; padding: 0; cursor: pointer; flex: none; }

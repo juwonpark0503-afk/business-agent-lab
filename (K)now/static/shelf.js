@@ -348,9 +348,9 @@ $("f-ingredients").addEventListener("input", () => {
   clearTimeout(previewTimer);
   previewTimer = setTimeout(previewIngredients, 500);
 });
-// 제품명과 내세우는 효능 버튼도 주력 효능을 바꾸므로 다시 읽는다(전성분이 있을 때만)
-for (const el of [form.elements.name, $("f-claim")]) {
-  el.addEventListener(el === form.elements.name ? "input" : "change", () => {
+// 제품명도 주력 효능을 바꾸므로 다시 읽는다(전성분이 있을 때만)
+for (const el of [form.elements.name]) {
+  el.addEventListener("input", () => {
     if (!$("f-ingredients").value.trim()) return;
     clearTimeout(previewTimer);
     previewTimer = setTimeout(() => previewIngredients(editingId === null), 500);
