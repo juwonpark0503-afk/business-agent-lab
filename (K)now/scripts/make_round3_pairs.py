@@ -57,11 +57,11 @@ def main() -> None:
             if a in used or b in used:
                 continue
             used |= {a, b}
-            new.append({"group": f"3차·{name}", "a": a, "b": b})
-        print(f"{name}: {sum(p['group'] == f'3차·{name}' for p in new)}/{count}")
+            new.append({"group": name, "a": a, "b": b})
+        print(f"{name}: {sum(p['group'] == name for p in new)}/{count}")
     rng.shuffle(new)
     start = max(p["id"] for p in pairs) + 1
-    pairs += [{"id": start + i, **p, "split": "test3", "label": None} for i, p in enumerate(new)]
+    pairs += [{"id": start + i, **p, "group": "3차·" + p["group"], "split": "test3", "label": None} for i, p in enumerate(new)]
     save_golden(pairs)
     print(f"{len(new)}쌍을 붙였어요.")
 
