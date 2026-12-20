@@ -124,7 +124,10 @@ EFFECT_RATIO = 0.5
 #                  또는 이름의 핵심 성분 같음) → No / 효능 점수 PARTS_KNOW_EFFECT 이상 → Know / 그 외 Now
 VERDICT_RULE = "informed"
 PARTS_NO_INGREDIENT = 0.28    # 30쌍에서 22개를 맞힌 구간(0.26~0.29)의 값
-PARTS_KNOW_EFFECT = 0.75      # 30쌍에서 22개를 맞힌 구간(0.75~0.76)의 값
+PARTS_KNOW_EFFECT = 0.75
+# 바르는 단계가 다를 때(2026-12-21 사용자 결정, 채점 뒤 사용해 보며 바꿈): 세럼은 기능 성분을 전달하고 크림은 수분을 가두고
+# 장벽을 지켜 역할이 다르다. 둘 중 하나가 아래 '기본' 효능이면 같이 써도 된다(Now). 둘 다 같은 기능성 주력이면 Know.
+BASIC_EFFECTS = ("보습·장벽", "수분")      # 30쌍에서 22개를 맞힌 구간(0.75~0.76)의 값
 NO_THRESHOLD = 0.6            # 제안서 출발값. 정답 20쌍으로 조정
 KNOW_THRESHOLD = 0.3
 HERO_KNOW_THRESHOLD = 0.54    # hero 규칙의 Know 기준(조정용 20쌍으로 찾은 값, scripts/eval_criterion1.py)

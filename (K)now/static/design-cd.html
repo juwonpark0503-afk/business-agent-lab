@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<!-- 임시 미리보기(커밋하지 않음): 시안 C / D. 실제 앱을 iframe으로 띄우고 테마 파일만 덧씌운다. -->
+<html lang="ko"><head><meta charset="utf-8"><title>디자인 시안 C·D</title>
+<style>
+  body { margin: 0; padding: 20px; background: #e6e8ec; font-family: "Malgun Gothic", sans-serif; color: #1E2330; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  p { margin: 0 0 16px; font-size: 14px; }
+  .row { display: flex; gap: 28px; flex-wrap: wrap; }
+  .col h2 { font-size: 16px; margin: 0 0 4px; }
+  .col ol { font-size: 13px; margin: 0 0 8px; padding-left: 20px; max-width: 360px; }
+  iframe { width: 375px; height: 780px; border: 1px solid #C9CED6; background: #F6F7F9; }
+</style></head><body>
+<h1>디자인 시안 C·D (바탕 원래 색, 둥근 모서리, 병 한눈에)</h1>
+<p>마음에 드는 번호만 골라도 돼요. 예: "C의 ①, D의 ①"</p>
+<div class="row">
+  <div class="col"><h2>C. 매장 진열대</h2>
+    <ol><li>병이 유리 선반에 비침</li><li>병 밑에 가격표 같은 이름표</li><li>칸 이름은 선반 왼쪽 세로 글씨</li><li>'지금 피부'는 먹색 안내판</li><li>아래 메뉴 세 칸 같은 크기, 고른 칸만 먹색</li></ol>
+    <iframe id="c" src="/"></iframe></div>
+  <div class="col"><h2>D. 성분표 라벨</h2>
+    <ol><li>칸 이름에 번호(01 세럼, 02 앰플)</li><li>제목 아래 굵은 선(화장품 뒷면 라벨 느낌)</li><li>'지금 필요한 제품'은 영수증 점선</li><li>병마다 둥근 흰 받침</li><li>아래 메뉴 위 굵은 선, 고른 칸에 점</li></ol>
+    <iframe id="d" src="/"></iframe></div>
+</div>
+<script>
+for (const id of ["c", "d"]) {
+  const f = document.getElementById(id);
+  f.addEventListener("load", () => {
+    const l = f.contentDocument.createElement("link");
+    l.rel = "stylesheet"; l.href = "/theme-" + id + ".css?" + Date.now();
+    f.contentDocument.head.appendChild(l);
+  });
+}
+</script>
+</body></html>

@@ -426,8 +426,12 @@ def verdict_by_parts(ing: float, eff: float, purpose_same: bool, apart: bool, he
     return "Now"
 
 
-def verdict_by_informed(ing: float, eff: float, purpose_same: bool, apart: bool, hero_shared: bool) -> str:
-    """'informed' 규칙(2026-12-20 3차). 사용자가 성분까지 보고 답하니, 이름의 핵심 성분이 같은 같은 종류 제품은 '안 살래요'였다."""
+def verdict_by_informed(ing: float, eff: float, purpose_same: bool, apart: bool, hero_shared: bool,
+                        main_a=None, main_b=None) -> str:
+    """'informed' 규칙(2026-12-20 3차). 사용자가 성분까지 보고 답하니, 이름의 핵심 성분이 같은 같은 종류 제품은 '안 살래요'였다.
+    바르는 단계가 다르면(세럼 ↔ 크림 등, 2026-12-21): 같은 기능성 주력(미백·주름 등)일 때만 Know, 그 밖에는 Now."""
+    if not purpose_same and main_a is not None:
+        return "Know" if main_a == main_b and main_a not in config.BASIC_EFFECTS else "Now"
     if purpose_same and not apart and (ing >= config.PARTS_NO_INGREDIENT or hero_shared):
         return "No"
     if eff >= config.PARTS_KNOW_EFFECT:
@@ -435,9 +439,14 @@ def verdict_by_informed(ing: float, eff: float, purpose_same: bool, apart: bool,
     return "Now"
 
 
-def informed_why(ing: float, eff: float, purpose_same: bool, apart: bool, hero_shared: bool) -> str:
+def informed_why(ing: float, eff: float, purpose_same: bool, apart: bool, hero_shared: bool,
+                 main_a=None, main_b=None) -> str:
     """informed 규칙의 판정 이유 한 줄."""
     i, e = round(ing * 100), round(eff * 100)
+    if not purpose_same and main_a is not None:
+        if main_a == main_b and main_a not in config.BASIC_EFFECTS:
+            return f"바르는 단계는 다르지만 같은 기능({main_a})을 두 번 사는 거예요"
+        return "바르는 단계와 역할이 달라 같이 써도 돼요"
     if purpose_same and not apart and ing >= config.PARTS_NO_INGREDIENT:
         return f"같은 종류이고 성분이 {i}% 겹쳐요(기준 {round(config.PARTS_NO_INGREDIENT * 100)}%)"
     if purpose_same and not apart and hero_shared:
@@ -536,7 +545,7 @@ def compare(new: dict, owned: dict) -> dict:
                 "effect": verdict_by_effect(main_a is not None and main_a == main_b, purpose_same, apart, key_shared),
                 "hero": verdict_by_hero(sim, purpose_same, apart, hero_shared),
                 "parts": verdict_by_parts(ing, eff, purpose_same, apart, hero_shared),
-                "informed": verdict_by_informed(ing, eff, purpose_same, apart, hero_shared)}
+                "informed": verdict_by_informed(ing, eff, purpose_same, apart, hero_shared, main_a, main_b)}
     result = verdicts[config.VERDICT_RULE]
     # 겹친 성분: 가중치가 큰 순서, 같으면 사려는 제품의 전성분 순서
     shared = sorted(((k, wa[k], wb[k]) for k in wa if k in wb), key=lambda x: -(x[1] + x[2]))
@@ -545,7 +554,7 @@ def compare(new: dict, owned: dict) -> dict:
             "why": {"similarity": lambda: similarity_why(sim, purpose_same, apart),
                     "hero": lambda: similarity_why(sim, purpose_same, apart),
                     "parts": lambda: parts_why(ing, eff, purpose_same, apart, hero_shared),
-                    "informed": lambda: informed_why(ing, eff, purpose_same, apart, hero_shared),
+                    "informed": lambda: informed_why(ing, eff, purpose_same, apart, hero_shared, main_a, main_b),
                     "effect": lambda: verdict_why(main_a, main_b, purpose_same, apart, key_shared)}[config.VERDICT_RULE](),
             "key_shared": [k for k in keys_a if k in keys_b],
             "main_effect": main_b, "shared": [{"key": k, "weight_new": x, "weight_owned": y} for k, x, y in shared]}

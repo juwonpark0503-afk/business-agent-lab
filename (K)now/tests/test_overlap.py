@@ -360,3 +360,10 @@ def test_조합은_가진_기능을_또_사라고_하지_않는다():
     assert [s["name"] for s in r["am"]] == ["앰플C"] and r["pm"] == [] and r["to_buy"] == []
     r = overlap.build_routine("건조함", shelf)
     assert r["to_buy"] == ["수분"] and [x["name"] for x in r["resting"]] == ["크림D"]   # 보습·장벽은 있지만 쉬는 중
+
+
+def test_바르는_단계가_다르면_같은_기능성일_때만_Know():
+    """2026-12-21: 세럼 ↔ 크림은 역할이 달라 같이 써도 된다. 둘 다 같은 기능성 주력(미백 등)이면 두 번 사는 것."""
+    assert overlap.verdict_by_informed(0.5, 0.9, False, False, True, "보습·장벽", "수분") == "Now"
+    assert overlap.verdict_by_informed(0.5, 0.9, False, False, True, "보습·장벽", "보습·장벽") == "Now"
+    assert overlap.verdict_by_informed(0.1, 0.5, False, False, False, "미백·톤", "미백·톤") == "Know"

@@ -1,0 +1,34 @@
+/* 임시 시안 D: 성분표 라벨(커밋 전 시험). 바탕 원래 색·둥근 모서리·병 한눈에는 지킨다.
+   ① 칸 이름에 번호(01 세럼, 02 앰플) ② 제목 아래 굵은 선 두 줄(화장품 뒷면 라벨 느낌)
+   ③ 정보 칸은 영수증처럼 점선 ④ 병은 둥근 흰 받침 위에 ⑤ 아래 메뉴 위에 굵은 선, 고른 칸에 점 */
+
+/* ② 제목 아래 굵은 선 */
+.shelf-head { border-bottom: 3px solid var(--ink); padding-bottom: 8px; margin-bottom: 2px; }
+.shelf-head + * , #friend-bar { margin-top: 0; }
+#shelf-title { font-size: 24px; font-weight: 800; margin: 6px 0 0; }
+.skin-line { border-top: 1px solid var(--ink); margin-top: 3px; padding-top: 10px; }
+
+/* ③ 영수증 점선 */
+.skin-line, .needs { font-variant-numeric: tabular-nums; }
+.needs { border-top: 1px dashed var(--ink); border-bottom: 1px dashed var(--ink); padding: 10px 0; }
+.needs h3 { color: var(--ink); font-weight: 800; font-size: 12px; letter-spacing: .1em; }
+
+/* ① 번호 붙은 칸 이름 */
+#shelf { counter-reset: shelf; }
+.shelf-label { counter-increment: shelf; display: flex; align-items: baseline; gap: 8px; margin-top: 22px;
+               font-weight: 800; font-size: 15px; border-bottom: 1px solid var(--ink); padding-bottom: 4px; }
+.shelf-label::before { content: counter(shelf, decimal-leading-zero); font-size: 12px; font-weight: 400; color: #6b7280;
+                       font-variant-numeric: tabular-nums; }
+
+/* ④ 병은 둥근 흰 받침 위에, 선반 선은 없앰 */
+.shelf-row { gap: 10px 8px; padding-top: 12px; align-items: flex-start; }
+.shelf-line { height: 0; margin: 0 0 6px; background: none; }
+.bottle-btn { width: 78px; padding: 10px 2px 8px; background: #fff; border-radius: var(--r-box); }
+.bottle-btn:hover, .bottle-btn:focus-visible { box-shadow: 0 0 0 1px var(--ink); }
+.bottle-text { margin-top: 6px; }
+
+/* ⑤ 아래 메뉴: 위에 굵은 선, 고른 칸 아래 점 */
+.tabs { border-top: 3px solid var(--ink); background: var(--bg); }
+.tabs button.active { border-bottom: 0; position: relative; }
+.tabs button.active:not(.main)::after { content: ""; position: absolute; left: 50%; bottom: 2px; width: 6px; height: 6px; margin-left: -3px;
+                                        border-radius: 50%; background: var(--ink); }

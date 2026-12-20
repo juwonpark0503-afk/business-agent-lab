@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<!-- 임시 미리보기(커밋하지 않음): 시안 E(쇼핑 앱 느낌). 왼쪽 선반, 오른쪽 확인하기. -->
+<html lang="ko"><head><meta charset="utf-8"><title>디자인 시안 E</title>
+<style>
+  body { margin: 0; padding: 20px; background: #e6e8ec; font-family: "Malgun Gothic", sans-serif; color: #1E2330; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  p { margin: 0 0 12px; font-size: 14px; }
+  ul { font-size: 13px; margin: 0 0 14px; padding-left: 20px; }
+  .row { display: flex; gap: 28px; flex-wrap: wrap; }
+  .col h2 { font-size: 15px; margin: 0 0 6px; }
+  iframe { width: 375px; height: 780px; border: 1px solid #C9CED6; background: #F6F7F9; }
+</style></head><body>
+<h1>시안 E: 쇼핑 앱 느낌 (올리브영·무신사 뷰티·지그재그 구성 참고)</h1>
+<ul>
+  <li>맨 위 검색창 모양의 '확인하기' 입구 (올리브영 검색창)</li>
+  <li>지금 피부·지금 필요한 제품을 옆으로 넘기는 배너 카드 (지그재그 배너)</li>
+  <li>선반은 3열 흰 카드 격자, 카드마다 효능 꼬리표 (올리브영 상품 격자)</li>
+  <li>섹션 제목은 굵게 + 개수 (무신사)</li>
+  <li>사용 기한 임박은 빨간 숫자 (세일 % 자리), 아래 메뉴는 아이콘 + 글자</li>
+</ul>
+<div class="row">
+  <div class="col"><h2>선반</h2><iframe id="a" src="/"></iframe></div>
+  <div class="col"><h2>확인하기</h2><iframe id="b" src="/"></iframe></div>
+</div>
+<script>
+for (const id of ["a", "b"]) {
+  const f = document.getElementById(id);
+  f.addEventListener("load", () => {
+    const doc = f.contentDocument, t = Date.now();
+    const l = doc.createElement("link"); l.rel = "stylesheet"; l.href = "/theme-e.css?" + t; doc.head.appendChild(l);
+    const s = doc.createElement("script"); s.src = "/theme-e.js?" + t; doc.body.appendChild(s);
+    if (id === "b") setTimeout(() => doc.querySelector('.tabs [data-view="check"]').click(), 600);
+  });
+}
+</script>
+</body></html>
