@@ -353,3 +353,4 @@ button.link { border: 0; padding: 4px 2px; text-decoration: underline; text-unde
 .agent-log ol { padding-left: 20px; margin: 8px 0; }
 .agent-log li { margin-bottom: 8px; line-height: 1.45; }
 #to-routine { display: block; margin: -4px 0 8px; background: none; color: var(--ink); width: auto; }
+.x-mark { color: #D93A2B; font-weight: 800; }  /* 쉬어 가는 제품 표시(병의 빨간 ✕와 같은 색) */

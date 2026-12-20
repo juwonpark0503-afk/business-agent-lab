@@ -92,7 +92,7 @@ function bottleSVG(category, color, fill = 70, opts = {}) {
   // 지금 피부 상태 때문에 오늘은 쉬어 가는 제품: 병 위에 큰 ✕(2026-12-19 사용자 선택). 제품이 나빠서가 아니라 지금 피부와의 궁합
   if (opts.rest) {
     const y1 = Math.min(s.top - 14, 60), y2 = s.bottom - 2;
-    out.push(`<path d="M10 ${y1} L50 ${y2} M50 ${y1} L10 ${y2}" stroke="#1E2330" stroke-width="4" stroke-linecap="round"/>`);
+    out.push(`<path d="M10 ${y1} L50 ${y2} M50 ${y1} L10 ${y2}" stroke="#D93A2B" stroke-width="4" stroke-linecap="round"/>`);  // 빨간 ✕(2026-12-21 사용자 요청)
   }
   if (opts.dusty) {
     const [x1, x2, y] = s.dust;

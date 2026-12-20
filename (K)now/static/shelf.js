@@ -162,7 +162,7 @@ function renderSkinLine(choosing) {
     const rested = shelfProducts.filter((p) => p.rest?.length).length;
     line.innerHTML = `<span>${viewingId ? "친구 피부" : "지금 피부"}: <strong>${esc(currentSkin.skin_type)}</strong>${cond ? ` · ${esc(cond)}` : ""} · ${m}월 ${d}일 기록</span>
       ${viewingId ? "" : '<button class="small link" data-skin-open>바꾸기</button>'}
-      ${rested ? `<span class="skin-note">✕ 표시한 ${rested}개는 지금 피부엔 쉬어 가요. 병을 누르면 이유가 나와요.</span>` : ""}
+      ${rested ? `<span class="skin-note"><span class="x-mark">✕</span> 표시한 ${rested}개는 지금 피부엔 쉬어 가요. 병을 누르면 이유가 나와요.</span>` : ""}
       ${(currentSkin.tips ?? []).map((t) => `<span class="skin-note">${esc(t)}</span>`).join("")}`;
   } else if (viewingId) {
     line.hidden = true; // 친구가 피부를 기록하지 않았으면 줄을 숨긴다
@@ -211,7 +211,7 @@ function openSheet(p) {
     </div>
     ${explainHTML(p)}
     ${keyIngredientsHTML(p.key_ingredients)}
-    ${(p.rest ?? []).map((t) => `<p class="state-note rest-note">✕ ${esc(t)}</p>`).join("")}
+    ${(p.rest ?? []).map((t) => `<p class="state-note rest-note"><span class="x-mark">✕</span> ${esc(t)}</p>`).join("")}
     ${p.dormant ? `<p class="state-note">지금 피부(${esc(currentSkin.skin_type)})엔 안 맞는 '${esc(p.skin_label)}' 제품이에요.</p>` : ""}
     ${p.asleep ? `<p class="state-note">잠자는 제품: 6개월 넘게 손대지 않았어요(마지막: ${esc(p.last_touched)}). 쓰고 있다면 남은 양을 저장해 주세요.</p>` : ""}
     <dl class="facts">
