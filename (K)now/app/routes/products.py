@@ -507,6 +507,27 @@ def list_products(profile_id: int):
     return products
 
 
+def routine_shelf(conn, profile_id: int) -> list[dict]:
+    """조합 추천(overlap.build_routine)에 넘길 선반: 제품마다 레티노이드·산·비타민C 여부와 지금 쓸 수 있는지."""
+    retinoid, acid, vitc = _ids(conn, config.PM_ANYWHERE), _ids(conn, config.PM_ABOVE_1PCT), _ids(conn, config.AM_INGREDIENTS)
+    has = lambda items, ids, above: any(it["ingredient_id"] in ids and not (above and it["below_1pct"]) for it in items)
+    return [{"name": f"{p['brand']} {p['name']}".strip() if p["brand"] else p["name"], "category": p["category"],
+             "main_effect": p["main_effect"], "time_of_day": p["time_of_day"],
+             "retinoid": has(p["items"], retinoid, False), "acid": has(p["items"], acid, True), "vitc": has(p["items"], vitc, True),
+             "usable": not p["rest"] and not p["dormant"],
+             "rest_reason": (p["rest"][0] if p["rest"] else ("지금 피부 타입엔 안 맞아요" if p["dormant"] else None))}
+            for p in load_owned(conn, profile_id) if p["main_effect"]]
+
+
+@router.get("/profiles/{profile_id}/routine")
+def get_routine(profile_id: int, concern: str):
+    """조합 추천: 피부 고민 하나에 선반 제품으로 아침·저녁 순서. 선반에 없는 효능만 '살 것'(합격 기준 4)."""
+    if concern not in config.CONCERNS:
+        raise HTTPException(400, f"고민은 {', '.join(config.CONCERNS)} 중 하나예요.")
+    with connect() as conn:
+        return overlap.build_routine(concern, routine_shelf(conn, profile_id))
+
+
 @router.get("/profiles/{profile_id}/needs")
 def list_needs(profile_id: int):
     """지금 필요한 제품(빈칸 찾기): 기본(수분, 보습·장벽)과 오늘 피부 상태에 맞는 제품이 지금 쓸 수 있게 있는지."""

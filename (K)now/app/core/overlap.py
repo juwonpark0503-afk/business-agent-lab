@@ -549,3 +549,64 @@ def compare(new: dict, owned: dict) -> dict:
                     "effect": lambda: verdict_why(main_a, main_b, purpose_same, apart, key_shared)}[config.VERDICT_RULE](),
             "key_shared": [k for k in keys_a if k in keys_b],
             "main_effect": main_b, "shared": [{"key": k, "weight_new": x, "weight_owned": y} for k, x, y in shared]}
+
+
+# ---- 조합 추천(합격 기준 4) ----
+def build_routine(concern: str, shelf: list[dict]) -> dict:
+    """피부 고민 하나에 선반 제품으로 아침·저녁 조합과 순서를 짠다. 순수 함수(숫자·규칙만, LLM 없음).
+    shelf의 제품: name, category, main_effect, time_of_day('am'/'pm'/'both'), retinoid, acid, vitc(bool),
+                  usable(bool, 지금 피부에 쉬어 가거나 휴면이면 False), rest_reason
+    규칙: 1) 고민의 효능마다 지금 쓸 수 있는 제품을 하나씩(묽은 것 하나, 크림 하나까지) 고른다.
+          2) 고민에 맞는 크림이 없으면 보습·장벽(없으면 수분) 크림으로 마무리한다.
+          3) 레티노이드·산은 저녁만, 비타민C는 아침만. 레티노이드와 산이 같은 저녁이면 산은 '다른 밤에'로 적는다.
+          4) 바르는 순서 = ROUTINE_STEP(토너 -> 에센스 -> 세럼·앰플 -> 크림).
+          5) '살 것'은 선반에 그 주력 효능 제품이 하나도 없을 때만. 있는데 지금 못 쓰면 '쉬어 가는 제품'으로 알린다."""
+    effects = config.CONCERNS[concern]
+    owned = {p["main_effect"] for p in shelf}
+    usable = [p for p in shelf if p["usable"]]
+    picked, liquids = [], 0
+    for e in effects:
+        for want_cream in (False, True):
+            for p in usable:
+                if p["main_effect"] != e or p in picked or (p["category"] == "크림") != want_cream:
+                    continue
+                if want_cream and any(q["category"] == "크림" for q in picked):
+                    break
+                if not want_cream and liquids >= config.ROUTINE_MAX_LIQUID:
+                    break
+                picked.append(p)
+                liquids += not want_cream
+                break
+    if not any(p["category"] == "크림" for p in picked):
+        for e in config.FINISH_EFFECTS:
+            cream = next((p for p in usable if p["category"] == "크림" and p["main_effect"] == e), None)
+            if cream:
+                picked.append(cream)
+                break
+    am, pm, notes = [], [], []
+    retinoid_pm = any(p["retinoid"] for p in picked)
+    for p in picked:
+        step = {"name": p["name"], "category": p["category"], "effect": p["main_effect"], "note": ""}
+        when = p.get("time_of_day") or "both"
+        if p["retinoid"] or p["acid"]:
+            when = "pm"
+        if p["vitc"]:
+            when = "am"
+        if when in ("am", "both"):
+            am.append(dict(step))
+        if when in ("pm", "both"):
+            if p["acid"] and not p["retinoid"] and retinoid_pm:
+                step["note"] = "레티놀 제품과 다른 밤에 번갈아"
+            pm.append(step)
+    order = lambda s: config.ROUTINE_STEP.get(s["category"], 9)
+    am.sort(key=order)
+    pm.sort(key=order)
+    resting = [{"name": p["name"], "effect": p["main_effect"], "reason": p.get("rest_reason") or "지금 피부엔 쉬어 가요"}
+               for p in shelf if not p["usable"] and p["main_effect"] in effects]
+    to_buy = [e for e in effects if e not in owned]
+    if not any(p["category"] == "크림" for p in picked):
+        notes.append("마무리 크림이 없어요. 지금 쓸 수 있는 보습·장벽 크림이 있으면 마지막에 발라 주세요.")
+    if not am and not pm:
+        notes.append("지금 선반에 이 고민에 쓸 제품이 없어요.")
+    return {"concern": concern, "effects": list(effects), "am": am, "pm": pm,
+            "to_buy": to_buy, "resting": resting, "notes": notes}

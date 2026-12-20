@@ -344,3 +344,19 @@ def test_informed_규칙은_이름의_핵심_성분이_같으면_No(monkeypatch)
     assert overlap.verdict_by_informed(0.1, 0.5, False, False, True) == "Now"   # 종류가 다르면 No가 아니다
     assert overlap.verdict_by_informed(0.4, 0.5, True, True, False) == "Now"    # 계절이 멀면 No가 아니다
     assert overlap.verdict_by_informed(0.1, 0.9, True, False, False) == "Know"
+
+
+def test_조합은_가진_기능을_또_사라고_하지_않는다():
+    """합격 기준 4: 선반에 있는 주력 효능은 '살 것'에 나오지 않고, 레티놀은 저녁·비타민C는 아침, 순서는 묽은 것부터."""
+    p = lambda name, cat, eff, **kw: {"name": name, "category": cat, "main_effect": eff, "time_of_day": "both",
+                                      "retinoid": False, "acid": False, "vitc": False, "usable": True, "rest_reason": None, **kw}
+    shelf = [p("크림A", "크림", "주름", retinoid=True), p("세럼B", "세럼", "주름"),
+             p("앰플C", "앰플", "미백·톤", vitc=True), p("크림D", "크림", "보습·장벽", usable=False, rest_reason="쉬어요")]
+    r = overlap.build_routine("주름·탄력", shelf)
+    assert [s["name"] for s in r["pm"]] == ["세럼B", "크림A"]
+    assert "크림A" not in [s["name"] for s in r["am"]]
+    assert r["to_buy"] == ["재생"]
+    r = overlap.build_routine("잡티·톤", shelf)
+    assert [s["name"] for s in r["am"]] == ["앰플C"] and r["pm"] == [] and r["to_buy"] == []
+    r = overlap.build_routine("건조함", shelf)
+    assert r["to_buy"] == ["수분"] and [x["name"] for x in r["resting"]] == ["크림D"]   # 보습·장벽은 있지만 쉬는 중
