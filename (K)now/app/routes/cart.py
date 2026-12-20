@@ -50,13 +50,15 @@ def review(conn, profile_id: int, items: list[CheckInput]) -> dict:
                 c = overlap.compare(row["_compare"], prev["_compare"])
                 if row["in_cart"] is None or overlap.VERDICT_ORDER[c["verdict"]] > overlap.VERDICT_ORDER[row["in_cart"]["verdict"]]:
                     row["in_cart"] = {"verdict": c["verdict"], "with": prev["name"],
-                                      "similarity": round(c["similarity"] * 100)}
+                                      "similarity": round(c["similarity"] * 100), "why": c["why"]}
         # 최종 판정: 선반 판정과 장바구니 안 판정 중 강한 쪽
         final = row["shelf_verdict"]
         if final != "보류" and row["in_cart"] and \
                 overlap.VERDICT_ORDER[row["in_cart"]["verdict"]] > overlap.VERDICT_ORDER[final]:
             final = row["in_cart"]["verdict"]
-            row["why"] = f"장바구니의 {row['in_cart']['with']}와(과) 겹쳐요(유사도 {row['in_cart']['similarity']}%)"
+            row["why"] = f"장바구니의 {row['in_cart']['with']}와(과) 겹쳐요. {row['in_cart']['why']}"
+        elif final != "보류" and row["in_cart"] and row["in_cart"]["verdict"] == "No":
+            row["why"] = f"{row['why']} 장바구니의 {row['in_cart']['with']}와(과)도 겹쳐요."
         row["final"] = final
         row["advice"] = ADVICE[final]
         results.append(row)

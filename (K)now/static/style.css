@@ -306,3 +306,20 @@ button.link { border: 0; padding: 4px 2px; text-decoration: underline; text-unde
 .needs h3 { font-size: 13px; color: #6b7280; font-weight: 400; margin: 0 0 4px; }
 .needs p { margin: 2px 0; word-break: keep-all; }
 .needs .need-gap::before { content: "□ "; }
+
+/* 장바구니 한꺼번에 확인하기(static/cart.js) */
+.cart-items { list-style: none; padding: 0; margin: 8px 0 12px; }
+.cart-items li { display: grid; grid-template-columns: 1fr 96px auto; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--shelf); }
+.cart-items .ci-name { line-height: 1.35; }
+.cart-items .ci-price { width: 100%; text-align: right; font-variant-numeric: tabular-nums; }
+.cart-sum { margin: 16px 0 8px; }
+.cart-res { list-style: none; padding: 0; margin: 0; }
+.cart-res li { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--shelf); }
+.cr-verdict { font-weight: 800; }
+.cr-verdict.v-No { color: var(--verdict-No); }
+.cr-verdict.v-Know { color: var(--verdict-Know); }
+.cr-verdict.v-Now { color: var(--verdict-Now); }
+.cr-verdict.v-hold { color: var(--ink); }
+#to-cart { display: block; margin: -4px 0 8px; }
+.cart button.link, #to-cart { background: none; color: var(--ink); width: auto; }
+.cart .ci-del { padding: 4px; }
