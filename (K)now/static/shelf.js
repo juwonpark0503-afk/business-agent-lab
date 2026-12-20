@@ -372,7 +372,7 @@ async function previewIngredients(pickSeason = true) {
   if (!res.ok) { $("f-preview").textContent = data.detail; showUseReasons(null); return; }
   $("f-preview").textContent = `성분 ${data.count}개를 읽었어요` +
     (data.unknown ? ` (사전에 없는 성분 ${data.unknown}개)` : "") +
-    ` · 주력 효능: ${data.main_effect ?? "모름"} (${data.why})`;
+    ` · 주력 효능: ${data.main_effect ?? "모름"}`;
   // 쓰는 시기 네 가지: 추천한 값을 골라 두고 "추천" 표시를 붙인다. 사용자가 바꿀 수 있다.
   for (const k of ["skin_use", "season", "time_of_day"]) {
     form.querySelectorAll(`input[name="${k}"]`).forEach((r) => {

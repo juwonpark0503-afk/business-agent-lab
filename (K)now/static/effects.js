@@ -123,10 +123,10 @@ function explainSentences(p) {
     const body = top.name === x.advertised
       ? `성분이 하는 일도 ${x.advertised} 쪽이 가장 많아요(${top.pct}%).`
       : `성분이 하는 일은 ${top.name} 쪽이 가장 많고(${top.pct}%), ${x.advertised} 쪽은 ${pctOf(x.advertised)}%예요.`;
-    return { lead, body, why: x.why };
+    return { lead, body };  // 2026-12-21 사용자 요청: "이름의 ...을 보고 정했어요" 문장은 보여 주지 않는다
   }
   return { lead: `성분으로 보면 ${top.name} ${kind}${ending(kind)}.`,
-           body: `성분이 하는 일 중 ${top.name} 쪽이 가장 많아요(${top.pct}%).`, why: x.why };
+           body: `성분이 하는 일 중 ${top.name} 쪽이 가장 많아요(${top.pct}%).` };
 }
 
 // 제품 상세 윗부분. 방식 1: 병 하나 + 문장, 병을 누르면 색 층 병과 비율. 방식 2: 처음부터 병 두 개 + 문장.
