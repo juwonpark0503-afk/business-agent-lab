@@ -1,7 +1,7 @@
 """합격 기준 1: 판정 정확도. "직접 적은 정답 30쌍 중 20쌍으로 기준값을 맞추고, 남은 10쌍에서 80% 이상 일치."
 
 실행: .venv/bin/python scripts/eval_criterion1.py            (1차: 결과는 data/eval_criterion1_round1.txt)
-      .venv/bin/python scripts/eval_criterion1.py --round2   (2차: 새 10쌍, 2026-12-20)
+      .venv/bin/python scripts/eval_criterion1.py --round2   (2차: 새 10쌍, 2026-12-20. 쌍은 scripts/replace_round2_pairs.py)
 
 순서(검증용 10쌍은 마지막에 한 번만 본다):
 1) 조정용 20쌍(tune)으로 제안서 규칙(유사도)의 기준값 두 개(No, Know)를 찾는다. 가장 많이 맞히는 값,
