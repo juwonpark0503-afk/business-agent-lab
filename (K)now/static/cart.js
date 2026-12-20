@@ -61,17 +61,21 @@
   runBtn.addEventListener("click", async () => {
     const items = cart.map((p) => ({ name: p.name, brand: p.brand ?? "", price: p.price, volume: p.volume ?? "",
       category: p.category, container: p.container ?? null, raw_ingredients: p.raw_ingredients, claimed_effects: p.claimed_effects ?? [] }));
-    const res = await fetch(`/api/profiles/${currentId}/cart`, {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items }) });
-    const d = await res.json();
-    if (!res.ok) { showMsg(typeof d.detail === "string" ? d.detail : "장바구니를 확인하지 못했어요. 다시 눌러 주세요."); return; }
+    // 에이전트가 선반 보기 -> 장바구니 심사 순서로 돈다(agent.js). 심사 숫자는 app/routes/cart.py의 review()
+    out.innerHTML = `<p class="muted small">에이전트가 선반과 장바구니를 보고 있어요…</p>`;
+    let ag;
+    try { ag = await runAgent({ type: "cart", cart: items, text: `장바구니에 담은 ${items.length}개 사도 될까?` }); }
+    catch (err) { out.innerHTML = ""; showMsg(err.message); return; }
+    const d = stepResult(ag, "review_cart");
+    if (!d) { out.innerHTML = agentLogHTML(ag); return; }
     const s = d.summary;
     const saved = s.saved ? ` 빼면 ${won(s.saved)}을 아껴요.` : (s.skip ? " 가격을 넣으면 아끼는 돈도 알려 드려요." : "");
     out.innerHTML = `<p class="cart-sum"><b>사도 되는 것 ${s.buy}개 · 뺄 것 ${s.skip}개</b>${s.hold ? ` · 보류 ${s.hold}개` : ""}.${saved}</p>
       <ol class="cart-res">${d.items.map((r) => `<li>
         <span class="cr-verdict v-${r.final === "보류" ? "hold" : r.final}">${r.final === "보류" ? "보류" : r.final} · ${ADVICE[r.final]}</span>
         <span class="cr-name">${esc(r.name)}</span>
-        <span class="muted small">${esc(r.why ?? "")}${r.closest && !r.in_cart ? ` (선반의 ${esc(r.closest)})` : ""}</span></li>`).join("")}</ol>
-      <p class="muted small">성분 기준 추정치이며 실제 사용감과 효과는 다를 수 있어요. 장바구니 확인은 장부에 남기지 않아요.</p>`;
+        <span class="muted small">${esc(r.why ?? "")}</span></li>`).join("")}</ol>
+      <p class="muted small">성분 기준 추정치이며 실제 사용감과 효과는 다를 수 있어요. 장바구니 확인은 장부에 남기지 않아요.</p>
+      ${agentLogHTML(ag)}`;
   });
 })();

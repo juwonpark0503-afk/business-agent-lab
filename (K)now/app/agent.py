@@ -147,7 +147,8 @@ def run_tool(tool: str, request: dict, done: dict, conn, profile_id: int, today:
                 "unknown": out.get("unknown", [])[:8]}
     if tool == "review_cart":
         out = review(conn, profile_id, [CheckInput(**p) for p in request["cart"]])
-        return {"summary": out["summary"], "items": [{"name": r["name"], "final": r["final"], "why": r["why"]}
+        return {"summary": out["summary"], "items": [{"name": r["name"], "final": r["final"], "why": r["why"],
+                                                      "closest": r["closest"], "in_cart": r["in_cart"]}
                                                      for r in out["items"]]}
     if tool == "money_dates":
         # 판정한 제품과 같은 주력 효능의 선반 제품: 예상 소진일(가장 늦은 날)과 산 금액 합

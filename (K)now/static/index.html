@@ -162,9 +162,18 @@
         <div id="cart-result"></div>
         <button type="button" class="link" id="to-single">하나만 확인하기로 돌아가기</button>
       </div>
+      <!-- 피부 고민별 조합(제안서 합격 기준 4). 에이전트(app/agent.py)가 순서를 정하고 단계 기록을 보여 준다(static/routine.js) -->
+      <div id="routine" class="cart form" hidden>
+        <h2>피부 고민별 조합</h2>
+        <p class="muted small">고민을 고르면 내 선반 제품으로 아침·저녁에 바를 순서를 짜 드려요. 선반에 없는 기능만 '살 것'으로 알려 드려요.</p>
+        <div class="concerns" id="concerns"></div>
+        <div id="routine-result"></div>
+        <button type="button" class="link" id="routine-back">하나만 확인하기로 돌아가기</button>
+      </div>
       <form id="check-form" class="form" novalidate>
         <h2>사기 전에 확인하기</h2>
         <button type="button" class="link small" id="to-cart">여러 개를 한 번에 확인하기(장바구니)</button>
+        <button type="button" class="link small" id="to-routine">피부 고민별 조합 짜기</button>
         <div class="find">
           <label>제품 찾기 <input type="search" id="c-find" placeholder="브랜드나 제품명 (예: 넘버즈인 모공)" autocomplete="off"></label>
           <ul id="c-find-list" class="find-list" hidden></ul>
@@ -216,6 +225,8 @@
   <script src="/check.js"></script>
   <script src="/ledger.js"></script>
   <script src="/catalog.js"></script>
+  <script src="/agent.js"></script>
   <script src="/cart.js"></script>
+  <script src="/routine.js"></script>
 </body>
 </html>

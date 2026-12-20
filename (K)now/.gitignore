@@ -6,3 +6,4 @@ know.db
 
 # API 키 같은 비밀 값은 GitHub에 올리지 않는다
 .env
+logs/agent/2*.jsonl

@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from app.db import connect, init_db
-from app.routes import cart, catalog, golden, check, ingredients, ledger, products, profiles
+from app.routes import agent_api, cart, catalog, golden, check, ingredients, ledger, products, profiles
 
 STATIC = Path(__file__).resolve().parent.parent / "static"
 
@@ -25,6 +25,7 @@ app.include_router(ledger.router)
 app.include_router(catalog.router)
 app.include_router(golden.router)
 app.include_router(cart.router)
+app.include_router(agent_api.router)
 
 
 @app.get("/api/health")

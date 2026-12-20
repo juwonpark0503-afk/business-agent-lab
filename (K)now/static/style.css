@@ -323,3 +323,15 @@ button.link { border: 0; padding: 4px 2px; text-decoration: underline; text-unde
 #to-cart { display: block; margin: -4px 0 8px; }
 .cart button.link, #to-cart { background: none; color: var(--ink); width: auto; }
 .cart .ci-del { padding: 4px; }
+
+/* 피부 고민별 조합 · 에이전트 기록 */
+.concerns { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
+.concerns button { width: auto; padding: 8px 12px; background: #fff; color: var(--ink); border: 1px solid var(--shelf); border-radius: 999px; }
+.concerns button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.routine-steps { margin: 4px 0 8px; padding-left: 22px; line-height: 1.6; }
+#routine h3 { font-size: 15px; margin: 12px 0 2px; }
+.agent-log { margin: 16px 0 8px; border-top: 1px solid var(--shelf); padding-top: 8px; }
+.agent-log summary { cursor: pointer; font-weight: 700; font-size: 14px; }
+.agent-log ol { padding-left: 20px; margin: 8px 0; }
+.agent-log li { margin-bottom: 8px; line-height: 1.45; }
+#to-routine { display: block; margin: -4px 0 8px; background: none; color: var(--ink); width: auto; }
