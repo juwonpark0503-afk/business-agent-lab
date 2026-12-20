@@ -88,7 +88,7 @@ function renderShelf() {
   $("shelf-empty").hidden = !empty;
   $("add-product").hidden = empty || !!viewingId; // 친구 선반에는 올릴 수 없다
   $("first-product").hidden = !!viewingId;
-  document.querySelector(".seg").hidden = empty;
+  $("shelf-group").hidden = empty;
   if (empty) { $("shelf").innerHTML = ""; return; }
 
   // 단 나누기: 카테고리별이면 카테고리 순서, 효능별이면 효능 순서(효능을 모르면 맨 뒤)
@@ -121,11 +121,12 @@ $("shelf").addEventListener("click", (e) => {
   const btn = e.target.closest(".bottle-btn");
   if (btn) openSheet(shelfProducts.find((p) => String(p.id) === btn.dataset.id));
 });
-document.querySelector(".seg").addEventListener("click", (e) => {
+// 2026-12-21: 프로필 메뉴의 시험 스위치도 class "seg"라 id로 찾는다(전에는 효능별 버튼이 안 눌렸음)
+$("shelf-group").addEventListener("click", (e) => {
   const btn = e.target.closest("button[data-group]");
   if (!btn) return;
   groupBy = btn.dataset.group;
-  document.querySelectorAll(".seg button").forEach((b) => b.classList.toggle("on", b === btn));
+  document.querySelectorAll("#shelf-group button").forEach((b) => b.classList.toggle("on", b === btn));
   renderShelf();
 });
 
