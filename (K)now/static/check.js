@@ -172,18 +172,16 @@ async function decide(d, decision) {
   if (decision === "고민해 볼게요") {
     resetCheck();
     goShelf();
-    showMsg(`"${d.new.name}"을 선반 위쪽 '고민 중인 제품'에 올려 뒀어요. 장부에는 적지 않았어요.`);
+    showMsg("");  // 한 일을 다시 알려 주는 문장은 쓰지 않는다(2026-12-21 사용자 요청)
   } else if (decision === "안 사기로 함") {
     resetCheck();
     goShelf();
-    showMsg(d.revisit && d.revisit.date
-      ? `장부에 참음으로 적었어요. ${d.revisit.date}에 선반 위쪽에서 다시 알려드려요.`
-      : "장부에 참음으로 적었어요.");
+    showMsg("");  // 한 일을 다시 알려 주는 문장은 쓰지 않는다(2026-12-21 사용자 요청)
   } else {
     resetCheck();
     await loadShelf();
     openEdit(data.product_id); // 개봉일, 사용 기한 등을 이어서 넣을 수 있게
-    showMsg(`"${d.new.name}"을 선반에 올리고 장부에 들임으로 적었어요. ${d.new.brand ? "" : "브랜드와 "}날짜도 넣어 주세요.`);
+    showMsg("");  // 한 일을 다시 알려 주는 문장은 쓰지 않는다(2026-12-21 사용자 요청)
   }
 }
 

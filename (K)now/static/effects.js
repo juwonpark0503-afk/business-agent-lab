@@ -28,7 +28,7 @@ $("test-switches").addEventListener("click", (e) => {
   renderTestSwitches();
   updateClaimBox("f");
   updateClaimBox("c");
-  showMsg(b.dataset.test === "effect" ? `효능 버튼을 ${b.dataset.value} 방식으로 바꿨어요.` : `제품 상세를 ${b.dataset.value} 방식으로 바꿨어요. 병을 눌러 보세요.`);
+  showMsg("");  // 한 일을 다시 알려 주는 문장은 쓰지 않는다(2026-12-21 사용자 요청)
 });
 renderTestSwitches();
 

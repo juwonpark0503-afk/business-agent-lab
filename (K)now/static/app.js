@@ -115,7 +115,7 @@ async function addProfile() {
   });
   const data = await res.json();
   if (!res.ok) { showMsg(data.detail); return; }
-  showMsg(`"${data.name}" 프로필을 만들었어요.`);
+  showMsg("");  // 한 일을 다시 알려 주는 문장은 쓰지 않는다(2026-12-21 사용자 요청)
   await loadProfiles(data.id);
 }
 $("profile-add").addEventListener("click", addProfile);
@@ -129,7 +129,7 @@ $("export").addEventListener("click", async () => {
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
   a.download = `know-${data.name}.json`;
   a.click();
-  showMsg(`"${data.name}" 선반을 파일로 내보냈어요.`);
+  showMsg("");  // 한 일을 다시 알려 주는 문장은 쓰지 않는다(2026-12-21 사용자 요청)
 });
 
 // 가져오기: 파일을 읽어 새 프로필로 만든다.
@@ -146,7 +146,7 @@ $("import-file").addEventListener("change", async (e) => {
   });
   const data = await res.json();
   if (!res.ok) { showMsg(data.detail); return; }
-  showMsg(`"${data.name}" 프로필로 가져왔어요.`);
+  showMsg("");  // 한 일을 다시 알려 주는 문장은 쓰지 않는다(2026-12-21 사용자 요청)
   await loadProfiles(data.id);
 });
 

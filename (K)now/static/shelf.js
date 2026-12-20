@@ -192,12 +192,7 @@ $("skin-line").addEventListener("click", async (e) => {
   });
   if (!res.ok) { showMsg("피부 기록을 저장하지 못했어요. 다시 눌러 주세요."); return; }
   await loadShelf();
-  const n = shelfProducts.filter((p) => p.dormant).length; // 피부 타입과 안 맞는 제품(흐린 병)
-  const r = shelfProducts.filter((p) => p.rest?.length).length; // 지금 상태엔 쉬어 가는 제품(✕)
-  const parts = [];
-  if (n) parts.push(`피부 타입과 안 맞는 ${n}개는 흐리게`);
-  if (r) parts.push(`오늘 쉬어 가면 좋을 ${r}개는 ✕로`);
-  showMsg(`지금 피부를 저장했어요.` + (parts.length ? ` ${parts.join(", ")} 보여드려요.` : ""));
+  showMsg("");  // 한 일을 다시 알려 주는 문장은 쓰지 않는다(2026-12-21 사용자 요청)
 });
 
 // ---- 제품 상세(아래에서 올라오는 판) ----
@@ -254,7 +249,7 @@ function openSheet(p) {
     });
     if (!res.ok) { showMsg((await res.json()).detail); return; }
     closeSheet();
-    showMsg(`"${p.name}"의 남은 양을 저장했어요.`);
+    showMsg("");  // 한 일을 다시 알려 주는 문장은 쓰지 않는다(2026-12-21 사용자 요청)
     loadShelf();
   });
   // 다 썼어요: 장부에 '비움'으로 적고 선반에서 내린다
@@ -263,7 +258,7 @@ function openSheet(p) {
     const res = await fetch(`/api/products/${p.id}/used-up`, { method: "POST" });
     if (!res.ok) { showMsg((await res.json()).detail); return; }
     closeSheet();
-    showMsg(`"${p.name}"을 장부에 비움으로 적고 선반에서 내렸어요.`);
+    showMsg("");  // 한 일을 다시 알려 주는 문장은 쓰지 않는다(2026-12-21 사용자 요청)
     loadShelf();
   });
   // 잘못 올렸어요: 장부에 남기지 않고 지운다(올릴 때 적힌 들임도 지운다)
@@ -272,7 +267,7 @@ function openSheet(p) {
     const res = await fetch(`/api/products/${p.id}`, { method: "DELETE" });
     if (!res.ok) { showMsg((await res.json()).detail); return; }
     closeSheet();
-    showMsg(`"${p.name}"을 지웠어요.`);
+    showMsg("");  // 한 일을 다시 알려 주는 문장은 쓰지 않는다(2026-12-21 사용자 요청)
     loadShelf();
   });
 }
@@ -462,7 +457,7 @@ form.addEventListener("submit", async (e) => {
   if (!res.ok) { formError(typeof data.detail === "string" ? data.detail : "입력한 값을 다시 확인해 주세요."); return; }
   showView("shelf");
   document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("active", b.dataset.view === "shelf"));
-  showMsg(editingId ? `"${body.name}"의 정보를 고쳤어요.` : `"${body.name}"을 선반에 올렸어요.`);
+  showMsg("");  // 한 일을 다시 알려 주는 문장은 쓰지 않는다(2026-12-21 사용자 요청)
   loadShelf();
 });
 
