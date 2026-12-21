@@ -14,11 +14,9 @@ async function runAgent(body) {
 const stepResult = (d, tool) => d.steps.find((s) => s.decide.tool === tool)?.act.result;
 
 function agentLogHTML(d) {
-  const who = d.used_llm ? `Gemini(${esc(d.model)})가 순서를 고름` : "규칙이 순서를 고름(API 키 없음)";
-  return `<details class="agent-log"><summary>${d.steps.length}단계 · ${who}</summary>
+  return `<details class="agent-log"><summary>확인한 순서 (${d.steps.length}단계)</summary>
     <ol>${d.steps.map((s) => `<li>
       <b>${esc(TOOL_NAMES[s.decide.tool] ?? s.decide.tool)}</b>
-      <span class="muted small">${s.decide.by === "llm" ? "LLM이 고름" : s.decide.by === "rule" ? "규칙" : "LLM 선택을 규칙이 바꿈"}</span>
       <div class="small">관찰: 쓸 수 있는 도구 ${esc(s.observe.allowed.map((t) => TOOL_NAMES[t] ?? t).join(", "))}</div>
       <div class="small">결정 이유: ${esc(s.decide.reason)}</div>
       <div class="small">행동 결과: ${esc(s.act.summary)}</div></li>`).join("")}</ol>
