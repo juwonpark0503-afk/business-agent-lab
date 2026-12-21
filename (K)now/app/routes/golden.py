@@ -132,3 +132,39 @@ def set_cart_label(index: int, body: Label, round: int = 1):
             "SELECT name FROM product WHERE profile_id = ?", (d["profile_id"],)))
     save_cart_cases(d, round)
     return {"ok": True}
+
+
+# ---- 합격 기준 1 보완: 내 답 다시 해 보기(data/golden_retest.json) ----
+RETEST_JSON = GOLDEN_JSON.parent / "golden_retest.json"
+
+
+class Retest(BaseModel):
+    label: str | None = None   # 보내지 않으면(빈 값) 그대로 둠은 아님: 화면이 늘 지금 값을 함께 보낸다
+    reason: str = ""
+
+
+@router.get("/golden-retest")
+def list_retest():
+    """다시 답하기 화면: 섞은 순서대로 쌍과 이번에 고른 답·이유. 처음 고른 답과 앱의 판정은 주지 않는다."""
+    d = json.loads(RETEST_JSON.read_text(encoding="utf-8"))
+    pairs = {g["id"]: g for g in load_golden()}
+    with connect() as conn:
+        info = analyze_catalog(conn)
+    show = lambda k: {key: info[k][key] for key in ("brand", "name", "category", "main_effect", "key_ingredients",
+                                                     "raw_ingredients", "source")}
+    return [{"id": it["id"], "a": show(pairs[it["id"]]["a"]), "b": show(pairs[it["id"]]["b"]),
+             "label": it["label"], "reason": it["reason"]} for it in d["items"]]
+
+
+@router.post("/golden-retest/{pair_id}")
+def set_retest(pair_id: int, body: Retest):
+    """다시 고른 답과 이유를 저장한다."""
+    if body.label is not None and body.label not in LABELS:
+        raise HTTPException(400, "정답은 No, Know, Now 중 하나예요.")
+    d = json.loads(RETEST_JSON.read_text(encoding="utf-8"))
+    it = next((x for x in d["items"] if x["id"] == pair_id), None)
+    if it is None:
+        raise HTTPException(404, "그 쌍을 찾지 못했어요.")
+    it["label"], it["reason"] = body.label, body.reason.strip()
+    RETEST_JSON.write_text(json.dumps(d, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    return {"ok": True}
