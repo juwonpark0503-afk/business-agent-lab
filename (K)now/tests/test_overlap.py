@@ -367,3 +367,15 @@ def test_바르는_단계가_다르면_같은_기능성일_때만_Know():
     assert overlap.verdict_by_informed(0.5, 0.9, False, False, True, "보습·장벽", "수분") == "Now"
     assert overlap.verdict_by_informed(0.5, 0.9, False, False, True, "보습·장벽", "보습·장벽") == "Now"
     assert overlap.verdict_by_informed(0.1, 0.5, False, False, False, "미백·톤", "미백·톤") == "Know"
+
+
+def test_guide_rule():
+    """정답 기준(docs/정답-기준.md): 기본 보습끼리 No, 같은 기능성은 핵심 성분으로 No/Know, 다르면 Now."""
+    g = overlap.verdict_by_guide
+    assert g(True, False, "수분", "보습·장벽", False, False) == "No"
+    assert g(True, True, "수분", "수분", False, False) == "Know"          # 계절이 멂
+    assert g(True, False, "미백·톤", "미백·톤", True, False) == "No"
+    assert g(True, False, "미백·톤", "미백·톤", False, False) == "Know"   # 핵심 성분이 다름
+    assert g(True, False, "미백·톤", "수분", True, False) == "Now"
+    assert g(False, False, "미백·톤", "미백·톤", True, False) == "Know"   # 바르는 단계가 다름
+    assert g(False, False, "수분", "수분", True, False) == "Now"

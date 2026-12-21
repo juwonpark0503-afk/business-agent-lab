@@ -122,7 +122,10 @@ EFFECT_RATIO = 0.5
 #   "informed"   = 3차(2026-12-20): 사용자가 성분까지 보고 답한 2차 10쌍에서 찾음. 이름만 보고 답한 1차와 달리
 #                  이름의 핵심 성분이 같으면 '안 살래요'였다. 같은 역할·계절 안 멂·(성분 점수 PARTS_NO_INGREDIENT 이상
 #                  또는 이름의 핵심 성분 같음) → No / 효능 점수 PARTS_KNOW_EFFECT 이상 → Know / 그 외 Now
-VERDICT_RULE = "informed"
+#   "guide"      = 4차(2026-12-21): 3차 뒤 사용자 답에 기준이 없었던 것을 알고, 정답 기준을 글로 먼저 정함(docs/정답-기준.md).
+#                  기본 보습끼리 No / 같은 기능성 주력은 핵심 성분 같으면 No, 다르면 Know / 하는 일이 다르면 Now. 점수 기준값 없음.
+#                  4차 새 10쌍(사용자가 이 기준으로 답함)으로 한 번만 채점(scripts/eval_criterion1.py --round4).
+VERDICT_RULE = "guide"
 PARTS_NO_INGREDIENT = 0.28    # 30쌍에서 22개를 맞힌 구간(0.26~0.29)의 값
 PARTS_KNOW_EFFECT = 0.75
 # 바르는 단계가 다를 때(2026-12-21 사용자 결정, 채점 뒤 사용해 보며 바꿈): 세럼은 기능 성분을 전달하고 크림은 수분을 가두고

@@ -151,7 +151,7 @@ def evaluate(conn, profile_id: int, body: CheckInput) -> dict:
     if closest:
         why = closest_cmp["why"]
         shared_names = [names.get(int(k[3:]), k) for k in closest_cmp["key_shared"] if k.startswith("id:")]
-        if shared_names and closest_cmp["verdict"] == "No":
+        if shared_names and closest_cmp["verdict"] == "No" and "핵심 성분" in why:
             why += f"({', '.join(shared_names)})"
 
     # 농도 차이: 두 제품 모두 함량을 아는 겹친 성분만(명세: 농도를 아는 경우에만)

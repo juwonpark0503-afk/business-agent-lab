@@ -1,6 +1,7 @@
 """합격 기준 1: 판정 정확도. "직접 적은 정답 30쌍 중 20쌍으로 기준값을 맞추고, 남은 10쌍에서 80% 이상 일치."
 
 실행: .venv/bin/python scripts/eval_criterion1.py            (1차: 결과는 data/eval_criterion1_round1.txt)
+      .venv/bin/python scripts/eval_criterion1.py --round4   (4차: 정답 기준 docs/정답-기준.md, 쌍은 scripts/make_round4_pairs.py)
       .venv/bin/python scripts/eval_criterion1.py --round2   (2차, --round3은 3차: 새 10쌍, 2026-12-20. 쌍은 scripts/replace_round2_pairs.py)
 
 순서(검증용 10쌍은 마지막에 한 번만 본다):
@@ -103,11 +104,18 @@ def round2():
     with connect() as conn:
         info = analyze_catalog(conn)
     pairs = load_golden()
-    built, target = (("tune", "test", "test2"), "test3") if "--round3" in sys.argv else (("tune", "test"), "test2")
+    if "--round4" in sys.argv:   # 4차(2026-12-21): 정답 기준(docs/정답-기준.md)과 guide 규칙
+        built, target = ("tune", "test", "test2", "test3"), "test4"
+    elif "--round3" in sys.argv:
+        built, target = ("tune", "test", "test2"), "test3"
+    else:
+        built, target = ("tune", "test"), "test2"
     old = [p for p in pairs if p["split"] in built and p.get("label")]
     hit_old = sum(overlap.compare(info[p["a"]], info[p["b"]])["verdict"] == p["label"] for p in old)
-    print(f"규칙: {config.VERDICT_RULE} (기준값 성분 {config.PARTS_NO_INGREDIENT:.0%}, 효능 {config.PARTS_KNOW_EFFECT:.0%})")
-    print(f"[이미 본 쌍 {len(old)}개] {hit_old}/{len(old)} (참고: 규칙을 만들 때 본 쌍이라 시험 아님)")
+    print(f"규칙: {config.VERDICT_RULE}" + ("" if config.VERDICT_RULE == "guide" else
+          f" (기준값 성분 {config.PARTS_NO_INGREDIENT:.0%}, 효능 {config.PARTS_KNOW_EFFECT:.0%})"))
+    print(f"[이전 쌍 {len(old)}개] {hit_old}/{len(old)} (참고: 시험 아님" +
+          (". 정답 기준을 정하기 전에 고른 답이라 기준이 다름)" if target == "test4" else ". 규칙을 만들 때 본 쌍)"))
     test = [p for p in pairs if p["split"] == target]
     if not test or any(not p.get("label") for p in test):
         sys.exit(f"2차 시험 쌍 {len(test)}개 중 정답이 빈 쌍이 있어요. /golden.html에서 먼저 골라 주세요.")
@@ -123,4 +131,4 @@ def round2():
 
 
 if __name__ == "__main__":
-    round2() if ("--round2" in sys.argv or "--round3" in sys.argv) else main()
+    round2() if any(a in sys.argv for a in ("--round2", "--round3", "--round4")) else main()

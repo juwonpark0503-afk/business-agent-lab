@@ -439,6 +439,46 @@ def verdict_by_informed(ing: float, eff: float, purpose_same: bool, apart: bool,
     return "Now"
 
 
+def verdict_by_guide(purpose_same: bool, apart: bool, main_a, main_b, key_shared: bool, hero_shared: bool) -> str:
+    """'guide' 규칙(2026-12-21): 정답 기준(docs/정답-기준.md)을 그대로 옮긴 것. 점수 기준값이 없다.
+    1) 기본 보습(수분, 보습·장벽)끼리는 성분이 달라도 서로 대신할 수 있어 No.
+    2) 기능성(미백·주름·트러블 등) 주력이 같으면 핵심 성분(주력 효능 성분 앞 3개, 이름의 핵심 성분)이 같을 때 No, 다르면 Know.
+    3) 하는 일이 다르면 Now. 바르는 단계가 다르면 같은 기능성일 때만 Know. 쓰는 계절이 멀면 No 대신 Know."""
+    if main_a is None or main_b is None:
+        return "Now"
+    basic = config.BASIC_EFFECTS
+    if not purpose_same:
+        return "Know" if main_a == main_b and main_a not in basic else "Now"
+    both_basic = main_a in basic and main_b in basic
+    if both_basic:
+        return "Know" if apart else "No"
+    if main_a == main_b:
+        return "No" if (key_shared or hero_shared) and not apart else "Know"
+    return "Now"
+
+
+def guide_why(purpose_same: bool, apart: bool, main_a, main_b, key_shared: bool, hero_shared: bool) -> str:
+    """guide 규칙의 판정 이유 한 줄."""
+    basic = config.BASIC_EFFECTS
+    if main_a is None or main_b is None:
+        return "하는 일을 알 수 없어 겹친다고 보지 않았어요"
+    if not purpose_same:
+        if main_a == main_b and main_a not in basic:
+            return f"바르는 단계는 다르지만 같은 기능({main_a})을 두 번 사는 거예요"
+        return "바르는 단계와 역할이 달라 같이 써도 돼요"
+    if main_a in basic and main_b in basic:
+        if apart:
+            return "둘 다 보습 제품이지만 쓰는 계절이 달라요"
+        return f"둘 다 보습 제품이에요({main_a}·{main_b}). 보습 성분은 이름이 달라도 서로 대신할 수 있어요"
+    if main_a == main_b:
+        if (key_shared or hero_shared) and not apart:
+            return f"같은 {main_a} 제품이고 핵심 성분도 같아요"
+        if apart:
+            return f"같은 {main_a} 제품이지만 쓰는 계절이 달라요"
+        return f"같은 {main_a} 제품이지만 핵심 성분이 달라 작용하는 방식이 달라요"
+    return f"하는 일이 달라요({main_a} / {main_b})"
+
+
 def informed_why(ing: float, eff: float, purpose_same: bool, apart: bool, hero_shared: bool,
                  main_a=None, main_b=None) -> str:
     """informed 규칙의 판정 이유 한 줄."""
@@ -545,7 +585,8 @@ def compare(new: dict, owned: dict) -> dict:
                 "effect": verdict_by_effect(main_a is not None and main_a == main_b, purpose_same, apart, key_shared),
                 "hero": verdict_by_hero(sim, purpose_same, apart, hero_shared),
                 "parts": verdict_by_parts(ing, eff, purpose_same, apart, hero_shared),
-                "informed": verdict_by_informed(ing, eff, purpose_same, apart, hero_shared, main_a, main_b)}
+                "informed": verdict_by_informed(ing, eff, purpose_same, apart, hero_shared, main_a, main_b),
+                "guide": verdict_by_guide(purpose_same, apart, main_a, main_b, key_shared, hero_shared)}
     result = verdicts[config.VERDICT_RULE]
     # 겹친 성분: 가중치가 큰 순서, 같으면 사려는 제품의 전성분 순서
     shared = sorted(((k, wa[k], wb[k]) for k in wa if k in wb), key=lambda x: -(x[1] + x[2]))
@@ -554,6 +595,7 @@ def compare(new: dict, owned: dict) -> dict:
             "why": {"similarity": lambda: similarity_why(sim, purpose_same, apart),
                     "hero": lambda: similarity_why(sim, purpose_same, apart),
                     "parts": lambda: parts_why(ing, eff, purpose_same, apart, hero_shared),
+                    "guide": lambda: guide_why(purpose_same, apart, main_a, main_b, key_shared, hero_shared),
                     "informed": lambda: informed_why(ing, eff, purpose_same, apart, hero_shared, main_a, main_b),
                     "effect": lambda: verdict_why(main_a, main_b, purpose_same, apart, key_shared)}[config.VERDICT_RULE](),
             "key_shared": [k for k in keys_a if k in keys_b],
