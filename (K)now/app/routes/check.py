@@ -146,6 +146,25 @@ def evaluate(conn, profile_id: int, body: CheckInput) -> dict:
     if closest:
         label = f"{closest['brand']} {closest['name']}" if closest["brand"] else closest["name"]
         summary.append(f"{josa(label, '와/과')} 유사도 {round(closest_cmp['similarity'] * 100)}%")
+    # 광고 vs 실제(2026-12-21 사용자): 이름이 내세우는 효능과, 이름을 빼고 성분만으로 본 효능 비율 1위가 다르면 알린다.
+    # 예: "이름은 주름을 내세우지만, 성분이 하는 일은 수분(20%)이 더 커요. 주름은 14%예요"
+    real = overlap.effect_profile(items, tags)
+    total = sum(real.values())
+    if adv["effects"] and new_main and total:
+        top = max(real, key=real.get)
+        if top != new_main and real[top] - real.get(new_main, 0) >= 0.05 * total:   # 5%p 이상 차이날 때만
+            line = (f"이름은 {josa(new_main, '을/를')} 내세우지만, 성분이 하는 일은 {top}({round(real[top] / total * 100)}%)이 더 커요. "
+                    f"{josa(new_main, '은/는')} {round(real.get(new_main, 0) / total * 100)}%예요")
+            summary.insert(len(summary) - 1 if closest else len(summary), line)
+    # 이름에 내세운 핵심 성분이 1% 이하로 추정되면 알린다(예: 이름의 콜라겐이 23번째)
+    for h in overlap.hero_in_formula(new["heroes"], items):
+        if h["position"] is None:
+            line = f"이름에 내세운 성분 {h['hero']}: 전성분에서 찾지 못했어요"
+        elif h["below_1pct"]:
+            line = f"이름에 내세운 성분 {h['hero']}: 전성분 {h['position']}번째, 1% 이하로 추정돼요"
+        else:
+            continue
+        summary.insert(len(summary) - 1 if closest else len(summary), line)
     # 판정 이유 한 줄: 판정은 유사도가 아니라 주력 효능·종류·계절·대표 성분으로 정한다(overlap.verdict)
     why = None
     if closest:

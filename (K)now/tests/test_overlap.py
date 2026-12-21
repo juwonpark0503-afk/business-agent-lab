@@ -396,3 +396,14 @@ def test_enough_owned():
     assert not overlap.enough_owned("미백·톤", "세럼", shelf)
     assert overlap.enough_owned("보습·장벽", "크림", shelf)
     assert not overlap.enough_owned("수분", "세럼", shelf[:2])
+
+
+def test_hero_in_formula():
+    """이름에 내세운 핵심 성분이 전성분 몇 번째에 있고 1% 이하로 추정되는지."""
+    items = [{"position": 1, "raw_name": "정제수", "below_1pct": False},
+             {"position": 2, "raw_name": "소듐하이알루로네이트", "below_1pct": False},
+             {"position": 9, "raw_name": "하이드롤라이즈드콜라겐", "below_1pct": True}]
+    got = {h["hero"]: h for h in overlap.hero_in_formula(["콜라겐", "히알루론산", "PDRN"], items)}
+    assert got["콜라겐"]["position"] == 9 and got["콜라겐"]["below_1pct"]
+    assert got["히알루론산"]["position"] == 2 and not got["히알루론산"]["below_1pct"]
+    assert got["PDRN"]["position"] is None

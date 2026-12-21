@@ -443,6 +443,18 @@ def verdict_by_informed(ing: float, eff: float, purpose_same: bool, apart: bool,
     return "Now"
 
 
+def hero_in_formula(heroes, items: list[dict]) -> list[dict]:
+    """이름에 내세운 핵심 성분(name_heroes)이 전성분 몇 번째에 있는지, 1% 이하로 추정되는지.
+    반환: [{"hero": "콜라겐", "position": 23, "below_1pct": True}], 전성분에 없으면 position None."""
+    out = []
+    for hero in heroes:
+        words = config.HERO_INGREDIENT_WORDS.get(hero, [hero.lower()])
+        hit = next((it for it in items if any(w in it["raw_name"].lower() for w in words)), None)
+        out.append({"hero": hero, "position": hit["position"] if hit else None,
+                    "below_1pct": bool(hit and hit["below_1pct"])})
+    return out
+
+
 def same_job_owned(new_main, category: str, owned: list[dict]) -> list[dict]:
     """선반에서 사려는 제품과 같은 단계이고 같은 일을 하는 제품. 수분과 보습·장벽은 같은 일(기본 보습)로 센다.
     owned의 제품: name, category, main_effect"""
