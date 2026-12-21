@@ -459,24 +459,11 @@ def enough_owned(new_main, category: str, owned: list[dict]) -> bool:
     return len(same_job_owned(new_main, category, owned)) >= limit
 
 
-def signature_ingredients(items: list[dict], tags_of: dict, main=None) -> list[str]:
-    """guide 판정의 대표 성분: 제품이 하는 일(주력 효능 main)에 맞는 성분 중 앞에서 KEY_SIGNATURE_COUNT개. 성분 열쇠 목록.
-    - 흔한 바탕·사용감 성분(config.KEY_COMMON: 글리세린, 실리콘, 합성 오일 등)은 뺀다.
-    - 주력 효능 태그가 있는 성분만(보습 제품이면 수분·보습·장벽 태그 아무거나). 예: 주름 크림 -> 레티날, 아데노신
-    - 여러 일을 하는 성분(config.MULTI_ROLE, 나이아신아마이드)은 그 효능(미백·톤) 제품에서만.
-    (2026-12-21 6차, B. 그전에는 효능 태그가 있는 앞쪽 첫 성분이라 나이아신아마이드가 47% 제품에서 대표 성분이었다.)"""
-    basic = config.BASIC_EFFECTS
-    keys = []
-    for k in key_ingredients(items, tags_of, 99):
-        tags = tags_of.get(k["ingredient_id"], {})
-        if tags.get("흔함"):
-            continue
-        effects = tags.get("효능", [])
-        if main and main not in effects and not (main in basic and set(effects) & set(basic)):
-            continue
-        if tags.get("여러일") and tags["여러일"] != main:
-            continue
-        keys.append(ingredient_key(k))
+def signature_ingredients(items: list[dict], tags_of: dict) -> list[str]:
+    """guide 판정의 대표 성분: 대표 성분(key_ingredients) 중 흔한 바탕·사용감 성분(config.KEY_COMMON)을 빼고 앞에서
+    KEY_SIGNATURE_COUNT개. 성분 열쇠 목록. 예: 아누아 PDRN 수분 크림 -> [나이아신아마이드], 토리든 인텐시브 크림 -> [판테놀]"""
+    keys = [ingredient_key(k) for k in key_ingredients(items, tags_of, 99)
+            if not tags_of.get(k["ingredient_id"], {}).get("흔함")]
     return keys[:config.KEY_SIGNATURE_COUNT]
 
 
@@ -526,7 +513,7 @@ def guide_why(purpose_same: bool, apart: bool, main_a, main_b, sig_shared: bool,
         return f"같은 {job} 제품이고 대표 성분도 같아요" + (f"({sig_name})" if sig_name else "")
     if sig_shared:
         return f"같은 {job} 제품이지만 쓰는 계절이 달라요"
-    return f"같은 {job} 제품이지만 대표 성분이 달라요" + (f"({sig_name})" if sig_name else "")
+    return f"같은 {job} 제품이지만 대표 성분이 달라요"
 
 
 def informed_why(ing: float, eff: float, purpose_same: bool, apart: bool, hero_shared: bool,
@@ -632,13 +619,10 @@ def compare(new: dict, owned: dict) -> dict:
     # 두 규칙을 모두 계산해 둔다(정답 데이터로 비교). 화면에 쓰는 판정은 config.VERDICT_RULE
     hero_shared = bool(set(new.get("heroes", ())) & set(owned.get("heroes", ())))
     # guide 규칙: 대표 성분(흔한 성분 뺌)이 같은지, 둘 다 크림인지
-    sig_a, sig_b = signature_ingredients(new["items"], tags, main_a), signature_ingredients(owned["items"], tags, main_b)
+    sig_a, sig_b = signature_ingredients(new["items"], tags), signature_ingredients(owned["items"], tags)
     sig_shared = bool(set(sig_a) & set(sig_b))
-    plain = lambda items, keys: next((re.sub(r"\s*[(\[{][^)\]}]*[)\]}]", "", it["raw_name"])
-                                      for it in items if ingredient_key(it) in keys), "")
-    sig_name = plain(new["items"], set(sig_a) & set(sig_b))
-    if not sig_shared and sig_a and sig_b:   # 대표 성분이 다르면 둘 다 보여 준다: "레티날 / 아데노신"
-        sig_name = f"{plain(new['items'], set(sig_a))} / {plain(owned['items'], set(sig_b))}"
+    sig_name = next((it["raw_name"] for it in new["items"] if ingredient_key(it) in set(sig_a) & set(sig_b)), "")
+    sig_name = re.sub(r"\s*[(\[{][^)\]}]*[)\]}]", "", sig_name)
     cream = new["category"] == "크림" and owned["category"] == "크림"
     verdicts = {"similarity": verdict_by_similarity(sim, purpose_same, apart),
                 "effect": verdict_by_effect(main_a is not None and main_a == main_b, purpose_same, apart, key_shared),
