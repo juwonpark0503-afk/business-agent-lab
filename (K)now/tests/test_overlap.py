@@ -383,3 +383,16 @@ def test_guide_rule():
     assert g(False, False, "미백·톤", "미백·톤", True, False) == "Know"  # 바르는 단계가 다름
     assert g(False, False, "수분", "수분", True, False) == "Now"
     assert g(False, False, "수분", "보습·장벽", False, True, hero_shared=True) == "Know"  # PDRN 크림 ↔ PDRN 앰플
+
+
+def test_enough_owned():
+    """같은 일을 하는 제품이 이미 충분하면(묽은 것 3개, 크림 2개) No로 본다. 수분과 보습·장벽은 같은 일로 센다."""
+    shelf = [{"name": "a", "category": "세럼", "main_effect": "수분"},
+             {"name": "b", "category": "앰플", "main_effect": "수분"},
+             {"name": "c", "category": "에센스", "main_effect": "보습·장벽"},
+             {"name": "d", "category": "크림", "main_effect": "보습·장벽"},
+             {"name": "e", "category": "크림", "main_effect": "수분"}]
+    assert overlap.enough_owned("수분", "세럼", shelf)
+    assert not overlap.enough_owned("미백·톤", "세럼", shelf)
+    assert overlap.enough_owned("보습·장벽", "크림", shelf)
+    assert not overlap.enough_owned("수분", "세럼", shelf[:2])

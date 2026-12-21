@@ -153,6 +153,14 @@ def evaluate(conn, profile_id: int, body: CheckInput) -> dict:
         shared_names = [names.get(int(k[3:]), k) for k in closest_cmp["key_shared"] if k.startswith("id:")]
         if shared_names and closest_cmp["verdict"] == "No" and "핵심 성분" in why:
             why += f"({', '.join(shared_names)})"
+    # 같은 일을 하는 제품을 이미 충분히 가졌으면 No(짝 비교에서 대표 성분이 달라도). 2026-12-21 장바구니 4차 뒤.
+    if result != "No" and overlap.enough_owned(new_main, body.category, owned):
+        same_job = overlap.same_job_owned(new_main, body.category, owned)
+        job = "보습" if new_main in config.BASIC_EFFECTS else new_main
+        kind = "크림" if body.category == "크림" else "세럼·앰플·에센스"
+        result = "No"
+        why = (f"선반에 {job} {kind}가 이미 {len(same_job)}개 있어요"
+               f"({', '.join(p['name'] for p in same_job[:3])}{' 외' if len(same_job) > 3 else ''}). 더 사도 다 쓰기 어려워요")
 
     # 농도 차이: 두 제품 모두 함량을 아는 겹친 성분만(명세: 농도를 아는 경우에만)
     conc_diffs = []
@@ -169,7 +177,9 @@ def evaluate(conn, profile_id: int, body: CheckInput) -> dict:
     # 살 시점(명세 기능 7): No일 때, 겹치는 보유 제품들의 예상 소진일 중 가장 늦은 날
     revisit = None
     if result == "No":
-        overlapping = [p for p, c in comparisons if c["verdict"] == "No"]
+        # 짝 비교로 No인 제품. 없으면('같은 일 제품이 충분해서' No) 같은 일을 하는 선반 제품
+        overlapping = ([p for p, c in comparisons if c["verdict"] == "No"]
+                       or overlap.same_job_owned(new_main, body.category, owned))
         dates = [p["empty_on"] for p in overlapping]
         what = f"지금 가진 {new_main} 제품" if new_main else "겹치는 제품"
         if all(dates):

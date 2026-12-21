@@ -20,7 +20,7 @@ def main():
     # --round2: 두 번째 장바구니(data/cart_cases_round2.json).
     # --round3: 세 번째(cart_cases_round3.json, 2026-12-21 정답 기준 규칙을 고정한 뒤 만든 공식 시험)
     # --round4: 네 번째(2026-12-21, 4차 뒤 규칙 두 가지를 고쳐 고정한 뒤 만든 공식 시험)
-    rnd = 4 if "--round4" in sys.argv else 3 if "--round3" in sys.argv else 2 if "--round2" in sys.argv else 1
+    rnd = 5 if "--round5" in sys.argv else 4 if "--round4" in sys.argv else 3 if "--round3" in sys.argv else 2 if "--round2" in sys.argv else 1
     d = load_cart_cases(rnd)
     print(f"장바구니 {rnd}차")
     if any(not it["label"] for it in d["items"]):

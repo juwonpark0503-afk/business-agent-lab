@@ -443,6 +443,22 @@ def verdict_by_informed(ing: float, eff: float, purpose_same: bool, apart: bool,
     return "Now"
 
 
+def same_job_owned(new_main, category: str, owned: list[dict]) -> list[dict]:
+    """선반에서 사려는 제품과 같은 단계이고 같은 일을 하는 제품. 수분과 보습·장벽은 같은 일(기본 보습)로 센다.
+    owned의 제품: name, category, main_effect"""
+    if not new_main:
+        return []
+    basic = config.BASIC_EFFECTS
+    return [p for p in owned if same_purpose(category, p["category"])
+            and (p["main_effect"] == new_main or (new_main in basic and p["main_effect"] in basic))]
+
+
+def enough_owned(new_main, category: str, owned: list[dict]) -> bool:
+    """같은 일을 하는 제품을 이미 충분히 가졌는지: 세럼·앰플·에센스는 ENOUGH_LIQUID개, 크림은 ENOUGH_CREAM개 이상."""
+    limit = config.ENOUGH_CREAM if category == "크림" else config.ENOUGH_LIQUID
+    return len(same_job_owned(new_main, category, owned)) >= limit
+
+
 def signature_ingredients(items: list[dict], tags_of: dict) -> list[str]:
     """guide 판정의 대표 성분: 대표 성분(key_ingredients) 중 흔한 바탕·사용감 성분(config.KEY_COMMON)을 빼고 앞에서
     KEY_SIGNATURE_COUNT개. 성분 열쇠 목록. 예: 아누아 PDRN 수분 크림 -> [나이아신아마이드], 토리든 인텐시브 크림 -> [판테놀]"""
