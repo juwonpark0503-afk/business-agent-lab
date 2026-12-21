@@ -104,7 +104,9 @@ def round2():
     with connect() as conn:
         info = analyze_catalog(conn)
     pairs = load_golden()
-    if "--round4" in sys.argv:   # 4차(2026-12-21): 정답 기준(docs/정답-기준.md)과 guide 규칙
+    if "--round5" in sys.argv:   # 5차(2026-12-21): 4차 뒤 규칙 두 가지를 고쳐 고정
+        built, target = ("tune", "test", "test2", "test3", "test4"), "test5"
+    elif "--round4" in sys.argv:   # 4차(2026-12-21): 정답 기준(docs/정답-기준.md)과 guide 규칙
         built, target = ("tune", "test", "test2", "test3"), "test4"
     elif "--round3" in sys.argv:
         built, target = ("tune", "test", "test2"), "test3"
@@ -127,8 +129,13 @@ def round2():
         hit += ok
         print(f"  {'O' if ok else 'X'} 정답 {p['label']:4} 앱 {c['verdict']:4} ({c['why']}) {p['a']} ↔ {p['b']}")
     rate = hit / len(test)
+    if target == "test5":
+        # 보조 채점(5차를 풀기 전에 정함, 2026-12-21): '사지 마(No)인지 아닌지'만 맞는지. 사용자: Know와 Now는 그때 필요한지에
+        # 따라 생각이 바뀐다. 공식 결과는 아래 세 단계 일치다.
+        hit_no = sum((overlap.compare(info[p["a"]], info[p["b"]])["verdict"] == "No") == (p["label"] == "No") for p in test)
+        print(f"\n보조: '사지 마인지 아닌지' 일치 {hit_no}/{len(test)} = {hit_no / len(test):.0%}")
     print(f"\n일치 {hit}/{len(test)} = {rate:.0%} → {'통과' if rate >= PASS else '미달'} (기준 {PASS:.0%})")
 
 
 if __name__ == "__main__":
-    round2() if any(a in sys.argv for a in ("--round2", "--round3", "--round4")) else main()
+    round2() if any(a in sys.argv for a in ("--round2", "--round3", "--round4", "--round5")) else main()

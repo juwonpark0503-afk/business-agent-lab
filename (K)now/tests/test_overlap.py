@@ -382,3 +382,4 @@ def test_guide_rule():
     assert g(True, False, "미백·톤", "수분", True, False) == "Now"
     assert g(False, False, "미백·톤", "미백·톤", True, False) == "Know"  # 바르는 단계가 다름
     assert g(False, False, "수분", "수분", True, False) == "Now"
+    assert g(False, False, "수분", "보습·장벽", False, True, hero_shared=True) == "Know"  # PDRN 크림 ↔ PDRN 앰플

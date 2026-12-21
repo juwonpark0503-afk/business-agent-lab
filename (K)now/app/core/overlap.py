@@ -140,6 +140,10 @@ def product_main_effect(items: list[dict], tags_of: dict[int, dict], profile: di
         profile = effect_profile(items, tags_of, advertised)
     if advertised:
         return max(advertised, key=lambda e: profile.get(e, 0.0))
+    # 레티노이드는 조금만 넣어도 그 제품의 목적이 주름이다(2026-12-21 4차: 아이오페 레티놀 세럼·셀리맥스 레티날 크림이
+    # 보습 성분이 많아 '보습·장벽'으로 나왔고, 사용자는 "레티날을 넣었으니 보습 장벽 같다는 생각은 안 든다").
+    if any(tags_of.get(it["ingredient_id"], {}).get("레티노이드") for it in items if it["ingredient_id"] is not None):
+        return "주름"
     return main_effect(profile)
 
 
@@ -452,17 +456,19 @@ def _job(main: str, cream: bool) -> str:
     return "기본 보습" if main in config.BASIC_EFFECTS and not cream else main
 
 
-def verdict_by_guide(purpose_same: bool, apart: bool, main_a, main_b, sig_shared: bool, cream: bool) -> str:
+def verdict_by_guide(purpose_same: bool, apart: bool, main_a, main_b, sig_shared: bool, cream: bool,
+                     hero_shared: bool = False) -> str:
     """'guide' 규칙(2026-12-21): 정답 기준(docs/정답-기준.md)을 그대로 옮긴 것. 점수 기준값이 없다.
     1) 하는 일(주력 효능)이 다르면 Now. 세럼·앰플·에센스끼리는 수분과 보습·장벽을 같은 일로 본다.
     2) 하는 일이 같으면 대표 성분(signature_ingredients)이 같을 때 No, 다르면 Know.
     3) 크림끼리 수분 ↔ 보습·장벽이면 Know(장벽 크림은 수분 크림 일을 대체로 하지만 반대는 다 못 함).
-    4) 바르는 단계가 다르면 같은 기능성일 때만 Know, 그 밖에는 Now. 쓰는 계절이 멀면 No 대신 Know."""
+    4) 바르는 단계가 다르면 같은 기능성이거나 이름의 핵심 성분이 같을 때(PDRN 크림 ↔ PDRN 앰플, 2026-12-21 4차) Know,
+       그 밖에는 Now. 쓰는 계절이 멀면 No 대신 Know."""
     if main_a is None or main_b is None:
         return "Now"
     basic = config.BASIC_EFFECTS
     if not purpose_same:
-        return "Know" if main_a == main_b and main_a not in basic else "Now"
+        return "Know" if (main_a == main_b and main_a not in basic) or hero_shared else "Now"
     if cream and main_a != main_b and main_a in basic and main_b in basic:
         return "Know"
     if _job(main_a, cream) != _job(main_b, cream):
@@ -470,7 +476,8 @@ def verdict_by_guide(purpose_same: bool, apart: bool, main_a, main_b, sig_shared
     return "No" if sig_shared and not apart else "Know"
 
 
-def guide_why(purpose_same: bool, apart: bool, main_a, main_b, sig_shared: bool, cream: bool, sig_name: str = "") -> str:
+def guide_why(purpose_same: bool, apart: bool, main_a, main_b, sig_shared: bool, cream: bool, sig_name: str = "",
+              hero_shared: bool = False) -> str:
     """guide 규칙의 판정 이유 한 줄."""
     basic = config.BASIC_EFFECTS
     if main_a is None or main_b is None:
@@ -478,6 +485,8 @@ def guide_why(purpose_same: bool, apart: bool, main_a, main_b, sig_shared: bool,
     if not purpose_same:
         if main_a == main_b and main_a not in basic:
             return f"바르는 단계는 다르지만 같은 기능({main_a})을 두 번 사는 거예요"
+        if hero_shared:
+            return "바르는 단계는 다르지만 이름에 내세운 핵심 성분이 같아요"
         return "바르는 단계와 역할이 달라 같이 써도 돼요"
     if cream and main_a != main_b and main_a in basic and main_b in basic:
         return f"둘 다 보습 크림이지만 {main_a} 크림과 {main_b} 크림은 하는 일이 조금 달라요"
@@ -604,7 +613,7 @@ def compare(new: dict, owned: dict) -> dict:
                 "hero": verdict_by_hero(sim, purpose_same, apart, hero_shared),
                 "parts": verdict_by_parts(ing, eff, purpose_same, apart, hero_shared),
                 "informed": verdict_by_informed(ing, eff, purpose_same, apart, hero_shared, main_a, main_b),
-                "guide": verdict_by_guide(purpose_same, apart, main_a, main_b, sig_shared, cream)}
+                "guide": verdict_by_guide(purpose_same, apart, main_a, main_b, sig_shared, cream, hero_shared)}
     result = verdicts[config.VERDICT_RULE]
     # 겹친 성분: 가중치가 큰 순서, 같으면 사려는 제품의 전성분 순서
     shared = sorted(((k, wa[k], wb[k]) for k in wa if k in wb), key=lambda x: -(x[1] + x[2]))
@@ -613,7 +622,7 @@ def compare(new: dict, owned: dict) -> dict:
             "why": {"similarity": lambda: similarity_why(sim, purpose_same, apart),
                     "hero": lambda: similarity_why(sim, purpose_same, apart),
                     "parts": lambda: parts_why(ing, eff, purpose_same, apart, hero_shared),
-                    "guide": lambda: guide_why(purpose_same, apart, main_a, main_b, sig_shared, cream, sig_name),
+                    "guide": lambda: guide_why(purpose_same, apart, main_a, main_b, sig_shared, cream, sig_name, hero_shared),
                     "informed": lambda: informed_why(ing, eff, purpose_same, apart, hero_shared, main_a, main_b),
                     "effect": lambda: verdict_why(main_a, main_b, purpose_same, apart, key_shared)}[config.VERDICT_RULE](),
             "key_shared": [k for k in keys_a if k in keys_b],

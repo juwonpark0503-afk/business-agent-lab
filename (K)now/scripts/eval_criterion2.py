@@ -19,7 +19,8 @@ def main():
     init_db()
     # --round2: 두 번째 장바구니(data/cart_cases_round2.json).
     # --round3: 세 번째(cart_cases_round3.json, 2026-12-21 정답 기준 규칙을 고정한 뒤 만든 공식 시험)
-    rnd = 3 if "--round3" in sys.argv else 2 if "--round2" in sys.argv else 1
+    # --round4: 네 번째(2026-12-21, 4차 뒤 규칙 두 가지를 고쳐 고정한 뒤 만든 공식 시험)
+    rnd = 4 if "--round4" in sys.argv else 3 if "--round3" in sys.argv else 2 if "--round2" in sys.argv else 1
     d = load_cart_cases(rnd)
     print(f"장바구니 {rnd}차")
     if any(not it["label"] for it in d["items"]):
@@ -39,6 +40,9 @@ def main():
         ok = r["final"] == it["label"]
         miss += not ok
         print(f"  {'O' if ok else 'X'} 정답 {it['label']:4} 앱 {r['final']:4} {r['name']}\n      이유: {r['why']}")
+    if rnd >= 4:   # 보조 채점(4차를 풀기 전에 정함): '사지 마(No)인지 아닌지'만 보고 어긋난 수
+        miss_no = sum((r["final"] == "No") != (it["label"] == "No") for it, r in zip(d["items"], out["items"]))
+        print(f"\n보조: '사지 마인지 아닌지'로 어긋난 경우 {miss_no}건")
     print(f"\n어긋난 경우 {miss}건 → {'통과' if miss == 0 else '미달'} (기준 0건)")
 
 

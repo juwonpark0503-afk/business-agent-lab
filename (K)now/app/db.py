@@ -286,6 +286,8 @@ def load_tags(conn: sqlite3.Connection) -> dict[int, dict[str, list[str]]]:
             tags.setdefault(r["id"], {"효능": [], "특성": []})["고시"] = claimed
         if r["name_ko"] in config.BASE_INGREDIENTS:
             tags.setdefault(r["id"], {"효능": [], "특성": []})["바탕"] = True
+        if r["name_ko"] in config.PM_ANYWHERE:   # 레티노이드: 조금만 있어도 주름 제품(product_main_effect)
+            tags.setdefault(r["id"], {"효능": [], "특성": []})["레티노이드"] = True
         if r["name_ko"] in config.KEY_COMMON:   # guide 판정의 대표 성분에서 빼는 흔한 성분
             tags.setdefault(r["id"], {"효능": [], "특성": []})["흔함"] = True
     return tags
