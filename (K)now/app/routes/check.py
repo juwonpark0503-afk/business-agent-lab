@@ -159,7 +159,7 @@ def evaluate(conn, profile_id: int, body: CheckInput) -> dict:
         job = "보습" if new_main in config.BASIC_EFFECTS else new_main
         kind = "크림" if body.category == "크림" else "세럼·앰플·에센스"
         result = "No"
-        why = (f"선반에 {job} {kind}가 이미 {len(same_job)}개 있어요"
+        why = (f"선반에 {josa(f'{job} {kind}', '이/가')} 이미 {len(same_job)}개 있어요"
                f"({', '.join(p['name'] for p in same_job[:3])}{' 외' if len(same_job) > 3 else ''}). 더 사도 다 쓰기 어려워요")
 
     # 농도 차이: 두 제품 모두 함량을 아는 겹친 성분만(명세: 농도를 아는 경우에만)
