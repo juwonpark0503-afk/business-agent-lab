@@ -104,7 +104,9 @@ def round2():
     with connect() as conn:
         info = analyze_catalog(conn)
     pairs = load_golden()
-    if "--round5" in sys.argv:   # 5차(2026-12-21): 4차 뒤 규칙 두 가지를 고쳐 고정
+    if "--round6" in sys.argv:   # 6차(2026-12-21): 대표 성분을 하는 일에 맞는 성분으로(B)
+        built, target = ("tune", "test", "test2", "test3", "test4", "test5"), "test6"
+    elif "--round5" in sys.argv:   # 5차(2026-12-21): 4차 뒤 규칙 두 가지를 고쳐 고정
         built, target = ("tune", "test", "test2", "test3", "test4"), "test5"
     elif "--round4" in sys.argv:   # 4차(2026-12-21): 정답 기준(docs/정답-기준.md)과 guide 규칙
         built, target = ("tune", "test", "test2", "test3"), "test4"
@@ -129,7 +131,7 @@ def round2():
         hit += ok
         print(f"  {'O' if ok else 'X'} 정답 {p['label']:4} 앱 {c['verdict']:4} ({c['why']}) {p['a']} ↔ {p['b']}")
     rate = hit / len(test)
-    if target == "test5":
+    if target in ("test5", "test6"):
         # 보조 채점(5차를 풀기 전에 정함, 2026-12-21): '사지 마(No)인지 아닌지'만 맞는지. 사용자: Know와 Now는 그때 필요한지에
         # 따라 생각이 바뀐다. 공식 결과는 아래 세 단계 일치다.
         hit_no = sum((overlap.compare(info[p["a"]], info[p["b"]])["verdict"] == "No") == (p["label"] == "No") for p in test)
@@ -138,4 +140,4 @@ def round2():
 
 
 if __name__ == "__main__":
-    round2() if any(a in sys.argv for a in ("--round2", "--round3", "--round4", "--round5")) else main()
+    round2() if any(a in sys.argv for a in ("--round2", "--round3", "--round4", "--round5", "--round6")) else main()
