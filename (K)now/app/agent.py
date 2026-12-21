@@ -163,7 +163,7 @@ def run_tool(tool: str, request: dict, done: dict, conn, profile_id: int, today:
     if tool == "build_routine":
         r = overlap.build_routine(request["concern"], routine_shelf(conn, profile_id))
         return {"am": [s["name"] for s in r["am"]], "pm": [s["name"] for s in r["pm"]], "to_buy": r["to_buy"],
-                "notes": r["notes"]}
+                "notes": r["notes"], "missing_core": r["missing_core"]}
     if tool == "ask_user":
         if done.get("judge", {}).get("verdict") == "보류":
             return {"question": "전성분을 다 읽지 못했어요. 제품의 전성분을 통째로 다시 붙여 넣어 주시겠어요?"}

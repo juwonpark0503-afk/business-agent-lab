@@ -17,7 +17,10 @@
     catch (err) { out.innerHTML = ""; showMsg(err.message); return; }
     const r = stepResult(d, "build_routine"), ask = stepResult(d, "ask_user");
     const list = (names) => names.length ? `<ol class="routine-steps">${names.map((n) => `<li>${esc(n)}</li>`).join("")}</ol>` : `<p class="muted small">없음</p>`;
-    out.innerHTML = (r ? `
+    out.innerHTML = (r && r.missing_core ? `
+      <p><b>선반에 ${esc(r.missing_core)} 제품이 없어서 조합을 짤 수 없어요.</b></p>
+      <p><b>살 것:</b> ${esc(r.to_buy.join(", "))} 제품. 확인하기에서 찾아보세요.</p>`
+      : r ? `
       <h3>아침</h3>${list(r.am)}
       <h3>저녁</h3>${list(r.pm)}
       <p><b>살 것:</b> ${r.to_buy.length ? esc(r.to_buy.join(", ")) + " 제품이 선반에 없어요. 확인하기에서 찾아보세요." : "없어요. 선반 제품으로 충분해요."}</p>

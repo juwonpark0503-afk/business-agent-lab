@@ -666,9 +666,18 @@ def build_routine(concern: str, shelf: list[dict]) -> dict:
           2) 고민에 맞는 크림이 없으면 보습·장벽(없으면 수분) 크림으로 마무리한다.
           3) 레티노이드·산은 저녁만, 비타민C는 아침만. 레티노이드와 산이 같은 저녁이면 산은 '다른 밤에'로 적는다.
           4) 바르는 순서 = ROUTINE_STEP(토너 -> 에센스 -> 세럼·앰플 -> 크림).
-          5) '살 것'은 선반에 그 주력 효능 제품이 하나도 없을 때만. 있는데 지금 못 쓰면 '쉬어 가는 제품'으로 알린다."""
+          5) '살 것'은 선반에 그 주력 효능 제품이 하나도 없을 때만. 있는데 지금 못 쓰면 '쉬어 가는 제품'으로 알린다.
+          6) 고민의 첫 효능(트러블 고민이면 트러블) 제품이 선반에 하나도 없으면 조합을 짜지 않고 없다고 알린다
+             (2026-12-21 사용자: 트러블 제품이 없는데 진정·모공 제품으로 조합을 짜 주면 앞뒤가 안 맞는다)."""
     effects = config.CONCERNS[concern]
     owned = {p["main_effect"] for p in shelf}
+    core = effects[0]
+    if core not in owned:
+        return {"concern": concern, "effects": list(effects), "am": [], "pm": [], "missing_core": core,
+                "to_buy": [e for e in effects if e not in owned],
+                "resting": [{"name": p["name"], "effect": p["main_effect"], "reason": p.get("rest_reason") or "지금 피부엔 쉬어 가요"}
+                            for p in shelf if not p["usable"] and p["main_effect"] in effects],
+                "notes": [f"선반에 {core} 제품이 없어서 조합을 짤 수 없어요."]}
     usable = [p for p in shelf if p["usable"]]
     picked, liquids = [], 0
     for e in effects:
@@ -714,5 +723,5 @@ def build_routine(concern: str, shelf: list[dict]) -> dict:
         notes.append("마무리 크림이 없어요. 지금 쓸 수 있는 보습·장벽 크림이 있으면 마지막에 발라 주세요.")
     if not am and not pm:
         notes.append("지금 선반에 이 고민에 쓸 제품이 없어요.")
-    return {"concern": concern, "effects": list(effects), "am": am, "pm": pm,
+    return {"concern": concern, "effects": list(effects), "am": am, "pm": pm, "missing_core": None,
             "to_buy": to_buy, "resting": resting, "notes": notes}

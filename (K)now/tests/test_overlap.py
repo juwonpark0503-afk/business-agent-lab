@@ -360,6 +360,7 @@ def test_조합은_가진_기능을_또_사라고_하지_않는다():
     assert [s["name"] for s in r["am"]] == ["앰플C"] and r["pm"] == [] and r["to_buy"] == []
     r = overlap.build_routine("건조함", shelf)
     assert r["to_buy"] == ["수분"] and [x["name"] for x in r["resting"]] == ["크림D"]   # 보습·장벽은 있지만 쉬는 중
+    assert r["missing_core"] == "수분" and r["am"] == [] and r["pm"] == []   # 고민의 첫 효능 제품이 없으면 조합을 짜지 않는다
 
 
 def test_바르는_단계가_다르면_같은_기능성일_때만_Know():
