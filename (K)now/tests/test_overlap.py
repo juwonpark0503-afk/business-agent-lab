@@ -370,12 +370,15 @@ def test_바르는_단계가_다르면_같은_기능성일_때만_Know():
 
 
 def test_guide_rule():
-    """정답 기준(docs/정답-기준.md): 기본 보습끼리 No, 같은 기능성은 핵심 성분으로 No/Know, 다르면 Now."""
+    """정답 기준(docs/정답-기준.md): 하는 일이 다르면 Now, 같으면 대표 성분으로 No/Know."""
     g = overlap.verdict_by_guide
-    assert g(True, False, "수분", "보습·장벽", False, False) == "No"
-    assert g(True, True, "수분", "수분", False, False) == "Know"          # 계절이 멂
+    # (같은 단계, 계절 멂, 주력 a, 주력 b, 대표 성분 같음, 둘 다 크림)
+    assert g(True, False, "수분", "보습·장벽", True, False) == "No"      # 세럼끼리 수분·보습·장벽은 같은 일
+    assert g(True, False, "수분", "보습·장벽", False, False) == "Know"
+    assert g(True, False, "수분", "보습·장벽", True, True) == "Know"     # 크림끼리는 하는 일이 조금 다름
+    assert g(True, True, "수분", "수분", True, False) == "Know"          # 계절이 멂
     assert g(True, False, "미백·톤", "미백·톤", True, False) == "No"
-    assert g(True, False, "미백·톤", "미백·톤", False, False) == "Know"   # 핵심 성분이 다름
+    assert g(True, False, "미백·톤", "미백·톤", False, False) == "Know"
     assert g(True, False, "미백·톤", "수분", True, False) == "Now"
-    assert g(False, False, "미백·톤", "미백·톤", True, False) == "Know"   # 바르는 단계가 다름
+    assert g(False, False, "미백·톤", "미백·톤", True, False) == "Know"  # 바르는 단계가 다름
     assert g(False, False, "수분", "수분", True, False) == "Now"

@@ -17,8 +17,9 @@ from app.routes.golden import analyze_catalog, load_cart_cases  # noqa: E402
 
 def main():
     init_db()
-    # --round2: 두 번째 장바구니(data/cart_cases_round2.json). 규칙은 1차와 같다.
-    rnd = 2 if "--round2" in sys.argv else 1
+    # --round2: 두 번째 장바구니(data/cart_cases_round2.json).
+    # --round3: 세 번째(cart_cases_round3.json, 2026-12-21 정답 기준 규칙을 고정한 뒤 만든 공식 시험)
+    rnd = 3 if "--round3" in sys.argv else 2 if "--round2" in sys.argv else 1
     d = load_cart_cases(rnd)
     print(f"장바구니 {rnd}차")
     if any(not it["label"] for it in d["items"]):
