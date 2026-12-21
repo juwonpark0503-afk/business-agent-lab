@@ -93,18 +93,23 @@ def set_label(pair_id: int, body: Label):
 CART_JSON = GOLDEN_JSON.parent / "cart_cases.json"
 
 
-def load_cart_cases() -> dict:
-    return json.loads(CART_JSON.read_text(encoding="utf-8"))
+def cart_path(round: int = 1):
+    """1차는 cart_cases.json, 2차는 cart_cases_round2.json(1차 결과를 덮어쓰지 않으려고 파일을 나눔)."""
+    return CART_JSON if round == 1 else CART_JSON.parent / f"cart_cases_round{round}.json"
 
 
-def save_cart_cases(d: dict) -> None:
-    CART_JSON.write_text(json.dumps(d, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+def load_cart_cases(round: int = 1) -> dict:
+    return json.loads(cart_path(round).read_text(encoding="utf-8"))
+
+
+def save_cart_cases(d: dict, round: int = 1) -> None:
+    cart_path(round).write_text(json.dumps(d, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
 
 @router.get("/cart-cases")
-def list_cart_cases():
+def list_cart_cases(round: int = 1):
     """장바구니 정답 화면: 담은 순서대로 제품 5개와 지금 고른 정답. 앱의 판정은 주지 않는다."""
-    d = load_cart_cases()
+    d = load_cart_cases(round)
     with connect() as conn:
         info = analyze_catalog(conn)
     show = lambda k: {key: info[k][key] for key in ("brand", "name", "category", "main_effect", "key_ingredients",
@@ -114,16 +119,16 @@ def list_cart_cases():
 
 
 @router.post("/cart-cases/{index}")
-def set_cart_label(index: int, body: Label):
+def set_cart_label(index: int, body: Label, round: int = 1):
     """장바구니 정답 하나를 저장한다. 답할 때의 선반(제품 이름)도 함께 남긴다(선반이 바뀌면 채점 때 알림)."""
     if body.label is not None and body.label not in LABELS:
         raise HTTPException(400, "정답은 No, Know, Now 중 하나예요.")
-    d = load_cart_cases()
+    d = load_cart_cases(round)
     if not 0 <= index < len(d["items"]):
         raise HTTPException(404, "그 제품을 찾지 못했어요.")
     d["items"][index]["label"] = body.label
     with connect() as conn:
         d["shelf_at_answer"] = sorted(r["name"] for r in conn.execute(
             "SELECT name FROM product WHERE profile_id = ?", (d["profile_id"],)))
-    save_cart_cases(d)
+    save_cart_cases(d, round)
     return {"ok": True}

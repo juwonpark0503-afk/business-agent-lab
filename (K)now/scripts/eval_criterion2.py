@@ -17,7 +17,10 @@ from app.routes.golden import analyze_catalog, load_cart_cases  # noqa: E402
 
 def main():
     init_db()
-    d = load_cart_cases()
+    # --round2: 두 번째 장바구니(data/cart_cases_round2.json). 규칙은 1차와 같다.
+    rnd = 2 if "--round2" in sys.argv else 1
+    d = load_cart_cases(rnd)
+    print(f"장바구니 {rnd}차")
     if any(not it["label"] for it in d["items"]):
         sys.exit("정답이 빈 제품이 있어요. /cart-answer.html에서 먼저 골라 주세요.")
     with connect() as conn:

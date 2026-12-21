@@ -60,19 +60,21 @@
       </div>`).join("");
     }
 
+    // 주소 끝에 ?round=2를 붙이면 두 번째 장바구니
+    const ROUND = Number(new URLSearchParams(location.search).get("round") || 1);
     document.getElementById("items").addEventListener("click", async (e) => {
       const b = e.target.closest("button[data-i]");
       if (!b) return;
       const item = items[Number(b.dataset.i)];
       const label = item.label === b.dataset.v ? null : b.dataset.v;
-      const res = await fetch(`/api/cart-cases/${item.index}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ label }) })
+      const res = await fetch(`/api/cart-cases/${item.index}?round=${ROUND}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ label }) })
         .catch(() => null);
       if (!res || !res.ok) { alert("저장하지 못했어요. 서버가 켜져 있는지 확인하고 다시 눌러 주세요."); return; }
       item.label = label;
       const y = window.scrollY; render(); window.scrollTo(0, y);
     });
 
-    fetch("/api/cart-cases").then((r) => r.json()).then(async (d) => {
+    fetch(`/api/cart-cases?round=${ROUND}`).then((r) => r.json()).then(async (d) => {
       items = d.items;
       const shelf = await (await fetch(`/api/profiles/${d.profile_id}/products`)).json();
       document.getElementById("shelf").innerHTML = shelf.map((p) => `<li>${sw(p.main_effect)}
