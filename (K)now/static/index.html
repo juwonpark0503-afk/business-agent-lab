@@ -74,6 +74,10 @@
         <label>브랜드 <input name="brand" autocomplete="off"></label>
         <div class="two">
           <label>산 가격(원) <input name="price" inputmode="numeric" placeholder="실제로 낸 돈" autocomplete="off"></label>
+          <label>몇 개짜리 <select name="pack"><option value="1">1개</option><option value="2">2개 기획</option><option value="3">3개 기획</option><option value="4">4개 기획</option></select></label>
+        </div>
+        <p class="muted small pack-note" hidden></p>
+        <div class="two">
           <label>용량 <input name="volume" inputmode="decimal" placeholder="예: 50" autocomplete="off"></label>
         </div>
         <div class="two">
@@ -181,7 +185,11 @@
         <label>제품명 <input name="name" autocomplete="off"></label>
         <label>브랜드 <input name="brand" autocomplete="off"></label>
         <div class="two">
-          <label>가격(원) <input name="price" inputmode="numeric" autocomplete="off"></label>
+          <label>가격(원) <input name="price" inputmode="numeric" placeholder="낼 돈" autocomplete="off"></label>
+          <label>몇 개짜리 <select name="pack"><option value="1">1개</option><option value="2">2개 기획</option><option value="3">3개 기획</option><option value="4">4개 기획</option></select></label>
+        </div>
+        <p class="muted small pack-note" hidden></p>
+        <div class="two">
           <label>용량 <input name="volume" inputmode="decimal" placeholder="예: 50" autocomplete="off"></label>
         </div>
         <label>전성분

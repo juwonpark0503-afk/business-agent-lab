@@ -38,7 +38,8 @@
   function render() {
     itemsEl.innerHTML = cart.map((p, i) => `<li>
         <span class="ci-name"><span class="muted small">${esc(p.brand ?? "")}</span> ${esc(p.name)} <span class="muted small">· ${esc(p.category)}</span></span>
-        <input class="ci-price" data-i="${i}" inputmode="numeric" placeholder="가격(원)" value="${p.price ? p.price.toLocaleString("ko-KR") : ""}" aria-label="가격">
+        <input class="ci-price" data-i="${i}" inputmode="numeric" placeholder="가격(원)" value="${p.paid ? p.paid.toLocaleString("ko-KR") : ""}" aria-label="가격">
+        <select class="ci-pack" data-i="${i}" aria-label="몇 개짜리">${[1, 2, 3, 4].map((k) => `<option value="${k}"${(p.pack ?? 1) === k ? " selected" : ""}>${k === 1 ? "1개" : k + "개 기획"}</option>`).join("")}</select>
         <button type="button" class="link ci-del" data-i="${i}" aria-label="빼기">빼기</button></li>`).join("");
     runBtn.disabled = cart.length === 0;
     runBtn.textContent = cart.length ? `${cart.length}개 한꺼번에 확인하기` : "장바구니 한꺼번에 확인하기";
@@ -47,8 +48,16 @@
   itemsEl.addEventListener("input", (e) => {
     if (!e.target.matches(".ci-price")) return;
     const n = e.target.value.replace(/[^\d]/g, "");
-    cart[Number(e.target.dataset.i)].price = n ? Number(n) : null;
+    const it = cart[Number(e.target.dataset.i)];
+    it.paid = n ? Number(n) : null;  // 낸 돈. 심사에는 1개 값(낸 돈 ÷ 몇 개짜리)을 보낸다
+    it.price = it.paid ? Math.round(it.paid / (it.pack ?? 1)) : null;
     e.target.value = n ? Number(n).toLocaleString("ko-KR") : "";
+  });
+  itemsEl.addEventListener("change", (e) => {
+    if (!e.target.matches(".ci-pack")) return;
+    const it = cart[Number(e.target.dataset.i)];
+    it.pack = Number(e.target.value);
+    it.price = it.paid ? Math.round(it.paid / it.pack) : null;
   });
   itemsEl.addEventListener("click", (e) => {
     const b = e.target.closest(".ci-del");

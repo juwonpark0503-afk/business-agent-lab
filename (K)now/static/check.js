@@ -11,8 +11,8 @@ const LETTERS = [["(", "k"], ["K", "k"], [")", "k"], ["n", "n"], ["o", "o"], ["w
 checkForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = new FormData(checkForm);
-  const price = String(f.get("price")).replace(/[^\d]/g, "");
-  const body = { name: f.get("name"), brand: f.get("brand"), price: price ? Number(price) : null, volume: withMl(f.get("volume")),
+  const price = unitPrice(checkForm);
+  const body = { name: f.get("name"), brand: f.get("brand"), price, volume: withMl(f.get("volume")),
                  category: f.get("category"),
                  container: f.get("category") === "크림" ? f.get("container") : null,
                  raw_ingredients: f.get("raw_ingredients"), claimed_effects: pickedClaims("c") };
@@ -195,6 +195,7 @@ $("c-category").addEventListener("change", (e) => ($("c-container-wrap").hidden 
 
 function resetCheck() {
   checkForm.reset();
+  showPackNote(checkForm);
   $("c-container-wrap").hidden = true;
   setClaims("c", []);
   checkForm.hidden = false;
@@ -233,7 +234,7 @@ async function loadThinking() {
     resetCheck();
     checkForm.elements.name.value = r.product_name;
     checkForm.elements.brand.value = r.brand ?? "";
-    checkForm.elements.price.value = withCommas(r.price);
+    checkForm.elements.price.value = withCommas(r.price); checkForm.elements.pack.value = "1"; showPackNote(checkForm);
     checkForm.elements.volume.value = r.volume ?? "";
     checkForm.elements.category.value = r.category ?? "세럼";
     if (r.container) checkForm.elements.container.value = r.container;
@@ -262,7 +263,7 @@ async function loadRevisits() {
     resetCheck();
     checkForm.elements.name.value = r.product_name;
     checkForm.elements.brand.value = r.brand ?? "";
-    checkForm.elements.price.value = withCommas(r.price);
+    checkForm.elements.price.value = withCommas(r.price); checkForm.elements.pack.value = "1"; showPackNote(checkForm);
     checkForm.elements.volume.value = r.volume ?? "";
     checkForm.elements.category.value = r.category ?? "세럼";
     if (r.container) checkForm.elements.container.value = r.container;

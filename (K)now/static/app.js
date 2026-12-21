@@ -31,6 +31,23 @@ document.addEventListener("input", (e) => {
   for (let seen = 0; pos < el.value.length && seen < digitsBefore; pos++) if (/\d/.test(el.value[pos])) seen++;
   el.setSelectionRange(pos, pos);
 });
+// 더블·트리플 기획: 낸 돈과 '몇 개짜리'를 받아 1개 값으로 저장한다(선반·장부·확인 결과가 모두 1개 기준이 되게).
+const unitPrice = (form) => {
+  const n = Number(String(form.elements.price.value).replace(/[^\d]/g, ""));
+  const pack = Number(form.elements.pack?.value || 1);
+  return n ? Math.round(n / pack) : null;
+};
+// 기획이면 칸 아래에 "2개 기획 38,000원 → 1개 19,000원으로 저장해요"를 보여 준다
+const showPackNote = (form) => {
+  const note = form.querySelector(".pack-note");
+  if (!note) return;
+  const n = Number(String(form.elements.price.value).replace(/[^\d]/g, ""));
+  const pack = Number(form.elements.pack.value || 1);
+  note.hidden = !(n && pack > 1);
+  if (!note.hidden) note.textContent = `${pack}개 기획 ${n.toLocaleString("ko-KR")}원 → 1개 ${Math.round(n / pack).toLocaleString("ko-KR")}원으로 저장해요.`;
+};
+document.addEventListener("input", (e) => { if (e.target.name === "price" && e.target.form) showPackNote(e.target.form); });
+document.addEventListener("change", (e) => { if (e.target.name === "pack" && e.target.form) showPackNote(e.target.form); });
 // 용량 칸은 다 적고 다른 칸으로 넘어가면 ml를 붙인다
 document.addEventListener("change", (e) => {
   if (e.target.tagName === "INPUT" && e.target.name === "volume") e.target.value = withMl(e.target.value);

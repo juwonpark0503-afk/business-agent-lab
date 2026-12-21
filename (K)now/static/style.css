@@ -321,8 +321,9 @@ button.link { border: 0; padding: 4px 2px; text-decoration: underline; text-unde
 
 /* 장바구니 한꺼번에 확인하기(static/cart.js) */
 .cart-items { list-style: none; padding: 0; margin: 8px 0 12px; }
-.cart-items li { display: grid; grid-template-columns: 1fr 96px auto; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--shelf); }
-.cart-items .ci-name { line-height: 1.35; }
+.cart-items li { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--shelf); }
+.cart-items .ci-name { line-height: 1.35; grid-column: 1 / -1; }
+.cart-items .ci-pack { width: 100%; }
 .cart-items .ci-price { width: 100%; text-align: right; font-variant-numeric: tabular-nums; }
 .cart-sum { margin: 16px 0 8px; }
 .cart-res { list-style: none; padding: 0; margin: 0; }

@@ -282,6 +282,7 @@ let editingId = null;         // 고치는 중인 제품 id. null이면 새로 �
 
 function openAdd() {
   form.reset();
+  showPackNote(form);
   editingId = null;
   remainingTouched = false;
   $("add-title").textContent = "제품 올리기";
@@ -307,6 +308,8 @@ async function openEdit(id) {
   $("add-submit").textContent = "고친 내용 저장하기";
   for (const k of ["category", "name", "brand", "volume", "opened_on", "expires_on", "raw_ingredients"]) form.elements[k].value = p[k] ?? "";
   form.elements.price.value = withCommas(p.price);
+  form.elements.pack.value = "1";  // 저장된 값은 이미 1개 값
+  showPackNote(form);
   form.elements.pao_months.value = p.pao_months ?? "";
   if (p.container) form.elements.container.value = p.container;
   $("f-container-wrap").hidden = p.category !== "크림";
@@ -425,7 +428,7 @@ $("f-conc-add").addEventListener("click", () => {
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = new FormData(form);
-  const price = String(f.get("price")).replace(/[^\d]/g, "");
+  const price = unitPrice(form);
   const concentrations = [...document.querySelectorAll(".conc-row")]
     .map((r) => ({ ingredient: r.querySelector(".conc-name").value.trim(), percent: parseFloat(r.querySelector(".conc-pct").value) }))
     .filter((c) => c.ingredient);
@@ -436,7 +439,7 @@ form.addEventListener("submit", async (e) => {
     category: f.get("category"),
     container: f.get("category") === "크림" ? f.get("container") : null,
     name: f.get("name"), brand: f.get("brand"), volume: withMl(f.get("volume")),
-    price: price ? Number(price) : null,
+    price,
     opened_on: f.get("opened_on") || null, expires_on: f.get("expires_on") || null,
     pao_months: f.get("pao_months") ? Number(f.get("pao_months")) : null,
     remaining_pct: remainingTouched ? Number(f.get("remaining")) : null,
