@@ -11,7 +11,7 @@
     const b = e.target.closest("button[data-c]");
     if (!b) return;
     document.querySelectorAll("#concerns button").forEach((x) => x.classList.toggle("on", x === b));
-    out.innerHTML = `<p class="muted small">에이전트가 선반과 피부 기록을 보고 있어요…</p>`;
+    out.innerHTML = `<p class="muted small">선반과 피부 기록을 보고 있어요…</p>`;
     let d;
     try { d = await runAgent({ type: "routine", concern: b.dataset.c, text: `요즘 ${b.dataset.c} 고민인데 뭐 바르지?` }); }
     catch (err) { out.innerHTML = ""; showMsg(err.message); return; }

@@ -71,7 +71,7 @@
     const items = cart.map((p) => ({ name: p.name, brand: p.brand ?? "", price: p.price, volume: p.volume ?? "",
       category: p.category, container: p.container ?? null, raw_ingredients: p.raw_ingredients, claimed_effects: p.claimed_effects ?? [] }));
     // 에이전트가 선반 보기 -> 장바구니 심사 순서로 돈다(agent.js). 심사 숫자는 app/routes/cart.py의 review()
-    out.innerHTML = `<p class="muted small">에이전트가 선반과 장바구니를 보고 있어요…</p>`;
+    out.innerHTML = `<p class="muted small">선반과 장바구니를 보고 있어요…</p>`;
     let ag;
     try { ag = await runAgent({ type: "cart", cart: items, text: `장바구니에 담은 ${items.length}개 사도 될까?` }); }
     catch (err) { out.innerHTML = ""; showMsg(err.message); return; }

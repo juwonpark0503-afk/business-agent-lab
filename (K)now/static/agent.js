@@ -15,7 +15,7 @@ const stepResult = (d, tool) => d.steps.find((s) => s.decide.tool === tool)?.act
 
 function agentLogHTML(d) {
   const who = d.used_llm ? `Gemini(${esc(d.model)})가 순서를 고름` : "규칙이 순서를 고름(API 키 없음)";
-  return `<details class="agent-log"><summary>에이전트가 한 일 · ${d.steps.length}단계 · ${who}</summary>
+  return `<details class="agent-log"><summary>${d.steps.length}단계 · ${who}</summary>
     <ol>${d.steps.map((s) => `<li>
       <b>${esc(TOOL_NAMES[s.decide.tool] ?? s.decide.tool)}</b>
       <span class="muted small">${s.decide.by === "llm" ? "LLM이 고름" : s.decide.by === "rule" ? "규칙" : "LLM 선택을 규칙이 바꿈"}</span>

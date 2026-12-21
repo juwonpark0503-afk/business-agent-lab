@@ -99,7 +99,7 @@ function renderResult(d) {
         <button data-decision="샀어요">샀어요</button>
       </span>
     </div>
-    <div id="check-agent"><p class="muted small">에이전트가 같은 제품을 선반과 다시 살펴보는 중이에요…</p></div>
+    <div id="check-agent"><p class="muted small">같은 제품을 선반과 다시 살펴보는 중이에요…</p></div>
     <p class="muted small disclaimer">성분 기준 추정치이며 실제 사용감과 효과는 다를 수 있음</p>`;
   window.scrollTo(0, 0);
   if (d.closest) requestAnimationFrame(() => drawLinks(d));
