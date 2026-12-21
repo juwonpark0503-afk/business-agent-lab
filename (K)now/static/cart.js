@@ -80,6 +80,8 @@
     const s = d.summary;
     const saved = s.saved ? ` 빼면 ${won(s.saved)}을 아껴요.` : (s.skip ? " 가격을 넣으면 아끼는 돈도 알려 드려요." : "");
     out.innerHTML = `<p class="cart-sum"><b>사도 되는 것 ${s.buy}개 · 뺄 것 ${s.skip}개</b>${s.hold ? ` · 보류 ${s.hold}개` : ""}.${saved}</p>
+      ${s.pairs && s.pairs.length ? `<div class="cart-pairs"><h3>장바구니 안에서 겹치는 제품</h3>
+        ${s.pairs.map((p) => `<p><b class="v-${p.verdict}">${p.verdict === "No" ? "하나만" : "차이 알기"}</b> ${esc(p.text)}</p>`).join("")}</div>` : ""}
       <ol class="cart-res">${d.items.map((r) => `<li>
         <span class="cr-verdict v-${r.final === "보류" ? "hold" : r.final}">${r.final === "보류" ? "보류" : r.final} · ${ADVICE[r.final]}</span>
         <span class="cr-name">${esc(r.name)}</span>

@@ -326,6 +326,9 @@ button.link { border: 0; padding: 4px 2px; text-decoration: underline; text-unde
 .cart-items .ci-pack { width: 100%; }
 .cart-items .ci-price { width: 100%; text-align: right; font-variant-numeric: tabular-nums; }
 .cart-sum { margin: 16px 0 8px; }
+.cart-pairs { margin: 8px 0 12px; padding: 10px 12px; border: 1px solid var(--shelf); border-radius: var(--r-box, 10px); }
+.cart-pairs h3 { font-size: 13px; color: #6b7280; font-weight: 400; margin: 0 0 6px; }
+.cart-pairs p { margin: 4px 0; word-break: keep-all; line-height: 1.5; }
 .cart-res { list-style: none; padding: 0; margin: 0; }
 .cart-res li { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--shelf); }
 .cr-verdict { font-weight: 800; }

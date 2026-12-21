@@ -13,6 +13,7 @@ from pydantic import BaseModel
 from app.core import overlap
 from app.db import connect
 from app.routes.check import CheckInput, evaluate
+from app.routes.products import josa
 
 router = APIRouter(prefix="/api")
 
@@ -62,6 +63,7 @@ def review(conn, profile_id: int, items: list[CheckInput]) -> dict:
         row["final"] = final
         row["advice"] = ADVICE[final]
         results.append(row)
+    pairs = cart_pairs(results)
     for r in results:
         r.pop("_compare")
     buy = [r for r in results if r["final"] in ("Now", "Know")]
@@ -69,7 +71,32 @@ def review(conn, profile_id: int, items: list[CheckInput]) -> dict:
     return {"items": results, "summary": {
         "buy": len(buy), "skip": len(skip), "hold": sum(r["final"] == "보류" for r in results),
         "saved": sum(r["price"] or 0 for r in skip),  # '사지 마세요' 제품 가격 합 = 아낄 수 있는 돈
-        "unpriced_skip": sum(r["price"] is None for r in skip)}}
+        "unpriced_skip": sum(r["price"] is None for r in skip), "pairs": pairs}}
+
+
+def cart_pairs(results: list[dict]) -> list[dict]:
+    """장바구니 안에서 서로 겹치는 짝(2026-12-21 사용자 요청). 모든 짝을 비교해 No와 Know만 알린다.
+    No: 하는 일과 대표 성분이 같다 -> 둘 중 하나만 고르기를 추천(둘 다 가격을 알면 더 싼 쪽과 아끼는 돈).
+    Know: 하는 일은 같지만 대표 성분이 다르다 -> 둘 다 필요한지 차이를 알고 고르기."""
+    pairs = []
+    for i, a in enumerate(results):
+        for b in results[i + 1:]:
+            if not a["_compare"] or not b["_compare"]:
+                continue
+            c = overlap.compare(b["_compare"], a["_compare"])
+            if c["verdict"] not in ("No", "Know"):
+                continue
+            text = f"{josa(a['name'], '와/과')} {b['name']}: {c['why']}."
+            if c["verdict"] == "No":
+                text += " 둘 중 하나만 고르는 걸 추천해요."
+                if a["price"] and b["price"] and a["price"] != b["price"]:
+                    cheap, dear = (a, b) if a["price"] < b["price"] else (b, a)
+                    text += f" 더 싼 {josa(cheap['name'], '을/를')} 고르면 {dear['price'] - cheap['price']:,}원을 아껴요."
+            else:
+                text += " 둘 다 필요한지 차이를 알고 고르세요."
+            pairs.append({"a": a["name"], "b": b["name"], "verdict": c["verdict"], "text": text})
+    pairs.sort(key=lambda p: p["verdict"] != "No")  # 하나만 고를 짝을 먼저
+    return pairs
 
 
 @router.post("/profiles/{profile_id}/cart")
