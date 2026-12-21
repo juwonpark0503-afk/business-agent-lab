@@ -29,6 +29,10 @@ checkForm.addEventListener("submit", async (e) => {
   }
   showMsg("");
   renderResult(data);
+  // 같은 제품을 에이전트로도 돌려 '에이전트가 한 일'(관찰 -> 결정 -> 행동)을 결과 아래에 붙인다(기록은 남기지 않음, agent.js)
+  runAgent({ type: "product", product: body, text: `${body.name} 살까?` })
+    .then((ag) => { const box = $("check-agent"); if (box) box.innerHTML = agentLogHTML(ag); })
+    .catch(() => { const box = $("check-agent"); if (box) box.innerHTML = ""; });
 });
 
 function renderResult(d) {
@@ -95,6 +99,7 @@ function renderResult(d) {
         <button data-decision="샀어요">샀어요</button>
       </span>
     </div>
+    <div id="check-agent"><p class="muted small">에이전트가 같은 제품을 선반과 다시 살펴보는 중이에요…</p></div>
     <p class="muted small disclaimer">성분 기준 추정치이며 실제 사용감과 효과는 다를 수 있음</p>`;
   window.scrollTo(0, 0);
   if (d.closest) requestAnimationFrame(() => drawLinks(d));
